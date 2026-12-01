@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   useVideoResult,
@@ -9,6 +9,7 @@ import {
   VIDEO_CREATION_STEPS,
 } from "@/entities/video";
 import { SaveVideoForm } from "@/features/save-video";
+import { getApiErrorCode } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
 import { Button, ConfirmDialog, Toast, VideoPlayer } from "@/shared/ui";
 import { AppTopBar } from "@/widgets/app-top-bar";
@@ -17,7 +18,13 @@ const FORM_ID = "save-video-form";
 
 export function VideoCompletePage({ videoId }: { videoId: string }) {
   const router = useRouter();
-  const { data, isError, refetch } = useVideoResult(videoId);
+  const { data, error, isError, refetch } = useVideoResult(videoId);
+  // 아직 완성 전(409 VIDEO_NOT_READY)이면 생성 진행 화면으로 돌려보낸다
+  const notReady = getApiErrorCode(error) === "VIDEO_NOT_READY";
+
+  useEffect(() => {
+    if (notReady) router.replace(ROUTES.videoGeneration(videoId));
+  }, [notReady, router, videoId]);
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -38,7 +45,7 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
             지금 바로 영상을 시청하고 저장할 수 있습니다.
           </p>
 
-          {isError ? (
+          {isError && !notReady ? (
             <div className="mt-6 flex flex-col items-center gap-4 rounded-card bg-white px-5 py-16 text-center">
               <p className="text-[15px] text-ink">
                 영상을 불러오지 못했습니다.

@@ -110,11 +110,19 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
   const handleNext = () =>
     startGeneration.mutate(undefined, {
       onSuccess: () => router.push(ROUTES.videoGeneration(videoId)),
-      onError: () =>
+      onError: (error) => {
+        // 이미 생성 중이면 진행 화면으로 보낸다
+        if (getApiErrorCode(error) === "GENERATION_IN_PROGRESS") {
+          router.push(ROUTES.videoGeneration(videoId));
+          return;
+        }
         showToast(
           "error",
-          "영상 생성을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.",
-        ),
+          getApiErrorCode(error) === "STORYBOARD_NOT_READY"
+            ? "아직 완성되지 않은 장면이 있어요. 모든 장면이 완성된 뒤 시도해 주세요."
+            : "영상 생성을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        );
+      },
     });
 
   const handleSaveDraft = () =>
