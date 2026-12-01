@@ -24,11 +24,11 @@ interface JobProgressCardProps {
   completedDescription: string;
   footnote: string;
   steps: readonly JobStep[];
-  /** 지금 진행 중인 단계 key. 없으면 첫 단계로 본다. */
-  currentStep?: string;
-  estimatedMinutes?: number;
-  /** 서버가 주는 진행률(0~100). 없으면 단계 위치로 계산한다 */
-  progress?: number;
+  /** 지금 진행 중인 단계 key. 없으면(null 포함) 첫 단계로 본다. */
+  currentStep?: string | null;
+  estimatedMinutes?: number | null;
+  /** 서버가 주는 진행률(0~100). 없으면(null 포함) 단계 위치로 계산한다 */
+  progress?: number | null;
   /** 작업 완료 (다음 화면으로 넘어가기 직전) */
   completed?: boolean;
 }
@@ -75,7 +75,7 @@ export function JobProgressCard({
   // 서버 진행률이 있으면 그 값, 없으면 지난 단계 + 지금 단계의 절반만큼 채운다
   const progress = completed
     ? 100
-    : serverProgress !== undefined
+    : serverProgress != null
       ? Math.min(Math.max(serverProgress, 0), 100)
       : ((currentIndex + 0.5) / total) * 100;
 
@@ -105,8 +105,7 @@ export function JobProgressCard({
         ) : (
           <>
             잠시만 기다려 주세요.
-            {estimatedMinutes !== undefined &&
-              ` 약 ${estimatedMinutes}분 남았어요.`}
+            {estimatedMinutes != null && ` 약 ${estimatedMinutes}분 남았어요.`}
             <span className="ml-2 text-[13px] tabular-nums">
               경과 {formatElapsed(elapsed)}
             </span>

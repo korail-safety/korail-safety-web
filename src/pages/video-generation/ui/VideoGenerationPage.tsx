@@ -13,6 +13,7 @@ import {
   type GenerationStatusResponse,
 } from "@/entities/video";
 import { useStartGeneration } from "@/features/start-generation";
+import { getApiErrorCode } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
 import { FilmIcon } from "@/shared/ui";
 import { AppTopBar } from "@/widgets/app-top-bar";
@@ -37,16 +38,21 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
   }, [status, router, videoId]);
 
   const handleRetry = () => {
+    // 진행 화면으로 바로 바꾸고 폴링을 다시 시작한다.
+    // 다시 시작했거나 이미 생성 중이면(409 GENERATION_IN_PROGRESS) 진행 화면으로 돌아간다
+    const showProgress = () => {
+      queryClient.setQueryData<GenerationStatusResponse>(
+        generationQueryKey(videoId),
+        { status: "IN_PROGRESS", step: "GENERATE_SCENES" },
+      );
+      queryClient.invalidateQueries({
+        queryKey: generationQueryKey(videoId),
+      });
+    };
     retry.mutate(undefined, {
-      onSuccess: () => {
-        // 진행 화면으로 바로 바꾸고 폴링을 다시 시작한다
-        queryClient.setQueryData<GenerationStatusResponse>(
-          generationQueryKey(videoId),
-          { status: "IN_PROGRESS", step: "GENERATE_SCENES" },
-        );
-        queryClient.invalidateQueries({
-          queryKey: generationQueryKey(videoId),
-        });
+      onSuccess: showProgress,
+      onError: (error) => {
+        if (getApiErrorCode(error) === "GENERATION_IN_PROGRESS") showProgress();
       },
     });
   };
@@ -64,7 +70,7 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
         {failed && !retry.isPending ? (
           <JobErrorCard
             title="영상을 생성하지 못했습니다."
-            errorCode={data?.errorCode}
+            errorCode={data?.errorCode ?? undefined}
             retrying={retry.isPending}
             onBack={() => router.push(ROUTES.videoStoryboard(videoId))}
             onRetry={handleRetry}

@@ -10,10 +10,12 @@ import { ROUTES } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { BrandLogo } from "@/shared/ui";
 
+// match: 이 주소로 시작하면 메뉴를 선택된 상태로 표시
+// (영상 제작은 /videos/new 뿐 아니라 분석·스토리보드·생성 등 /videos/{id}/... 단계 전체)
 const NAV_ITEMS = [
-  { label: "영상 제작", href: ROUTES.videoCreate },
-  { label: "라이브러리", href: ROUTES.library },
-  { label: "임시저장", href: ROUTES.drafts },
+  { label: "영상 제작", href: ROUTES.videoCreate, match: "/videos" },
+  { label: "라이브러리", href: ROUTES.library, match: ROUTES.library },
+  { label: "임시저장", href: ROUTES.drafts, match: ROUTES.drafts },
 ] as const;
 
 function Brand() {
@@ -37,8 +39,8 @@ function NavList({
   return (
     <nav aria-label="주 메뉴">
       <ul className="flex flex-col gap-2.5">
-        {NAV_ITEMS.map(({ label, href }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
+        {NAV_ITEMS.map(({ label, href, match }) => {
+          const active = pathname === match || pathname.startsWith(`${match}/`);
           return (
             <li key={href}>
               <Link
