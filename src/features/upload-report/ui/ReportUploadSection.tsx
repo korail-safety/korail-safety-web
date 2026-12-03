@@ -30,7 +30,7 @@ export function ReportUploadSection() {
         <Dropzone
           className="mt-4 lg:flex-1"
           accept={ACCEPT_ATTRIBUTE}
-          hint={`PDF 파일만 · 최대 ${MAX_FILE_SIZE_MB}MB`}
+          hint={`PDF·한글(HWP) 파일 · 최대 ${MAX_FILE_SIZE_MB}MB`}
           error={zoneError}
           hasFile={state.status !== "idle"}
           disabled={state.status === "uploading"}
