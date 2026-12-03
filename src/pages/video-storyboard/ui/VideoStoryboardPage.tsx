@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {
+  useGenerationStatus,
   useStartStoryboard,
   useStoryboard,
   VIDEO_CREATION_STEP,
@@ -15,7 +16,14 @@ import { useStartGeneration } from "@/features/start-generation";
 import { getApiErrorCode } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
 import { useUnsavedChangesGuard } from "@/shared/lib";
-import { Button, ConfirmDialog, Pager, Textarea, Toast } from "@/shared/ui";
+import {
+  Alert,
+  Button,
+  ConfirmDialog,
+  Pager,
+  Textarea,
+  Toast,
+} from "@/shared/ui";
 import { AppTopBar } from "@/widgets/app-top-bar";
 import { LeaveWorkDialog } from "@/widgets/leave-work-dialog";
 
@@ -68,7 +76,12 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
     scenes.some((item) => item.status === "IN_PROGRESS");
   const completed =
     scenes.length > 0 && scenes.every((item) => item.status === "COMPLETED");
-  const sceneBusy = !scene || scene.status === "IN_PROGRESS";
+  // 영상 생성 상태 (생성을 시작한 적이 없으면 404라 data가 없다)
+  const { data: generation } = useGenerationStatus(videoId);
+  // 생성 중에는 장면이 바뀌면 안 되므로 수정을 막는다
+  const generating = generation?.status === "IN_PROGRESS";
+  const generated = generation?.status === "COMPLETED";
+  const sceneBusy = !scene || scene.status === "IN_PROGRESS" || generating;
 
   const changeScene = (next: number) => {
     setSelectedIndex(next);
@@ -154,6 +167,38 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             있어요.
           </p>
 
+          {generating && (
+            <Alert
+              className="mt-5 min-h-0"
+              title="영상을 만들고 있어요"
+              description="생성이 끝날 때까지 장면을 수정할 수 없어요."
+              actions={
+                <Button
+                  size="xs"
+                  onClick={() => router.push(ROUTES.videoGeneration(videoId))}
+                >
+                  진행 화면 보기
+                </Button>
+              }
+            />
+          )}
+          {generated && (
+            <Alert
+              className="mt-5 min-h-0"
+              title="완성된 영상이 있어요"
+              description="장면을 고쳐서 다시 생성하면 새 영상으로 바뀌어요."
+              actions={
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  onClick={() => router.push(ROUTES.videoComplete(videoId))}
+                >
+                  완성된 영상 보기
+                </Button>
+              }
+            />
+          )}
+
           <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
             <section className={CARD}>
               <div className="flex items-center justify-between gap-3">
@@ -224,9 +269,11 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
                     : `장면 ${sceneIndex} 수정하기`}
                 </Button>
                 <p className="ml-auto text-[11px] text-ink-secondary">
-                  {sceneBusy
-                    ? "ⓘ 장면을 만드는 동안에는 입력할 수 없어요."
-                    : `ⓘ 여기서 수정하면 이 장면(${sceneIndex}번)만 다시 만들어요. 다른 장면은 그대로 유지돼요.`}
+                  {generating
+                    ? "ⓘ 영상을 만드는 동안에는 장면을 수정할 수 없어요."
+                    : sceneBusy
+                      ? "ⓘ 장면을 만드는 동안에는 입력할 수 없어요."
+                      : `ⓘ 여기서 수정하면 이 장면(${sceneIndex}번)만 다시 만들어요. 다른 장면은 그대로 유지돼요.`}
                 </p>
               </div>
             </section>
@@ -250,14 +297,25 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             >
               {saveDraft.isPending ? "저장 중..." : "임시저장"}
             </Button>
-            <Button
-              disabled={!completed || startGeneration.isPending}
-              onClick={() => leaveGuard.guard(handleNext)}
-            >
-              {startGeneration.isPending
-                ? "요청 중..."
-                : "다음 단계: 영상 생성"}
-            </Button>
+            {generating ? (
+              // 이미 생성 중이면 새로 시작하지 않고 진행 화면으로
+              <Button
+                onClick={() => router.push(ROUTES.videoGeneration(videoId))}
+              >
+                생성 진행 화면 보기
+              </Button>
+            ) : (
+              <Button
+                disabled={!completed || startGeneration.isPending}
+                onClick={() => leaveGuard.guard(handleNext)}
+              >
+                {startGeneration.isPending
+                  ? "요청 중..."
+                  : generated
+                    ? "영상 다시 생성하기"
+                    : "다음 단계: 영상 생성"}
+              </Button>
+            )}
           </div>
         </main>
       </div>

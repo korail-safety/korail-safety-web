@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { apiClient } from "@/shared/api";
+import { apiClient, getApiErrorCode } from "@/shared/api";
 
 import type { GenerationStatus, GenerationStep } from "../model/enums";
 
@@ -34,6 +34,8 @@ export function useGenerationStatus(videoId: string) {
     },
     refetchInterval: (query) =>
       query.state.data?.status === "IN_PROGRESS" ? POLLING_INTERVAL_MS : false,
-    retry: 1,
+    // 아직 생성을 시작하지 않은 작업(404 JOB_NOT_FOUND)은 다시 시도해도 같으니 바로 넘긴다
+    retry: (count, error) =>
+      getApiErrorCode(error) !== "JOB_NOT_FOUND" && count < 1,
   });
 }

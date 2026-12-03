@@ -244,7 +244,7 @@ export function VideoAnalysisResultPage({
             </div>
           )}
 
-          <div className="mt-6 flex shrink-0 flex-col gap-2.5 sm:flex-row sm:justify-end">
+          <div className="mt-6 mb-4 flex shrink-0 flex-col gap-2.5 sm:flex-row sm:justify-end">
             {editingKey ? (
               <>
                 <Button

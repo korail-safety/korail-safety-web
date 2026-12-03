@@ -11,8 +11,10 @@ import {
 import { SaveVideoForm } from "@/features/save-video";
 import { getApiErrorCode } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
+import { useUnsavedChangesGuard } from "@/shared/lib";
 import { Button, ConfirmDialog, Toast, VideoPlayer } from "@/shared/ui";
 import { AppTopBar } from "@/widgets/app-top-bar";
+import { LeaveWorkDialog } from "@/widgets/leave-work-dialog";
 
 const FORM_ID = "save-video-form";
 
@@ -29,6 +31,10 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [errorToastId, setErrorToastId] = useState<number | null>(null);
+  // 라이브러리에 저장하기 전에 나가면 임시저장할지 묻는다 (저장 전 영상은 아직 임시저장 목록에 있다)
+  const leaveGuard = useUnsavedChangesGuard(false, {
+    confirmLeave: !!data && !saved,
+  });
 
   return (
     <>
@@ -55,15 +61,12 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
               </Button>
             </div>
           ) : (
-            <div className="mt-6 grid gap-6 lg:min-h-[440px] lg:flex-1 lg:grid-cols-[5fr_3fr]">
+            <div className="mt-6 grid gap-6 lg:grid-cols-[5fr_3fr]">
+              {/* 영상 영역은 16:9로 고정하고, 오른쪽 저장 카드는 그 높이에 맞춘다 (화면 높이에 늘리지 않음) */}
               <VideoPlayer
                 src={data?.videoUrl}
                 durationSec={data?.durationSec}
-                className={
-                  data
-                    ? "aspect-video lg:aspect-auto lg:min-h-0"
-                    : "aspect-video animate-pulse lg:aspect-auto"
-                }
+                className={data ? "aspect-video" : "aspect-video animate-pulse"}
               />
 
               <section className="flex flex-col rounded-card bg-white p-5 sm:p-[30px]">
@@ -88,17 +91,24 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
 
           <div className="mt-6 flex shrink-0 flex-col sm:flex-row sm:justify-end">
             <Button type="submit" form={FORM_ID} disabled={!data || saving}>
-              {saving ? "저장 중..." : "저장하기"}
+              {saving ? "저장 중..." : "라이브러리에 저장"}
             </Button>
           </div>
         </main>
       </div>
 
+      <LeaveWorkDialog
+        open={leaveGuard.reason === "leave"}
+        videoId={videoId}
+        onLeave={leaveGuard.confirm}
+        onCancel={leaveGuard.cancel}
+      />
+
       {/* 8-1 · 저장 완료 */}
       <ConfirmDialog
         open={saved}
         dismissible={false}
-        title="저장을 완료했습니다."
+        title="라이브러리에 저장했어요."
         cancelLabel="첫 화면으로 이동"
         confirmLabel="라이브러리 가기"
         onCancel={() => router.push(ROUTES.videoCreate)}

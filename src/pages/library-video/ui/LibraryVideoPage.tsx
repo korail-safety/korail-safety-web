@@ -7,7 +7,7 @@ import { useState } from "react";
 import { formatShortDate, useLibraryVideo } from "@/entities/video";
 import { DeleteVideoDialog } from "@/features/delete-video";
 import { ROUTES } from "@/shared/config";
-import { Button, VideoPlayer } from "@/shared/ui";
+import { Button, buttonClassName, VideoPlayer } from "@/shared/ui";
 import { AppTopBar } from "@/widgets/app-top-bar";
 
 /** 9-3 · 영상 시청 */
@@ -73,7 +73,7 @@ export function LibraryVideoPage({ videoId }: { videoId: string }) {
                 }
               />
 
-              <div className="mt-6 flex shrink-0 flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <div className="mt-6 mb-4 flex shrink-0 flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
                 <Button
                   variant="secondary"
                   disabled={!data}
@@ -81,9 +81,20 @@ export function LibraryVideoPage({ videoId }: { videoId: string }) {
                 >
                   삭제하기
                 </Button>
-                <Button onClick={() => router.push(ROUTES.library)}>
+                <Button
+                  variant="secondary"
+                  onClick={() => router.push(ROUTES.library)}
+                >
                   라이브러리로 가기
                 </Button>
+                {data?.downloadUrl ? (
+                  // 서버가 "제목.mp4"로 받도록 만든 주소라 누르면 바로 내려받는다
+                  <a href={data.downloadUrl} className={buttonClassName()}>
+                    다운로드
+                  </a>
+                ) : (
+                  <Button disabled>다운로드</Button>
+                )}
               </div>
             </>
           )}

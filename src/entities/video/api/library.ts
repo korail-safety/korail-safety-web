@@ -17,7 +17,10 @@ export interface LibraryVideo {
 }
 
 export interface LibraryVideoDetail extends LibraryVideo {
+  /** 재생 주소 (S3 임시 주소, 1시간 뒤 만료) */
   videoUrl?: string;
+  /** 누르면 "제목.mp4"로 내려받는 주소 (S3 임시 주소, 1시간 뒤 만료) */
+  downloadUrl?: string;
   durationSec: number;
 }
 
