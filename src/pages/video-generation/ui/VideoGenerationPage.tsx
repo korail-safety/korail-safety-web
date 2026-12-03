@@ -15,7 +15,8 @@ import {
 import { useStartGeneration } from "@/features/start-generation";
 import { getApiErrorCode } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
-import { FilmIcon } from "@/shared/ui";
+import { useUnsavedChangesGuard } from "@/shared/lib";
+import { ConfirmDialog, FilmIcon } from "@/shared/ui";
 import { AppTopBar } from "@/widgets/app-top-bar";
 import { JobErrorCard, JobProgressCard } from "@/widgets/job-status";
 
@@ -26,6 +27,12 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
   const retry = useStartGeneration(videoId);
 
   const status = data?.status;
+  // 생성은 Make에서 돌아서 화면을 나가도 계속된다.
+  // 막지는 않고, 사이드바 이동·로그아웃 때 "계속 만들어진다"는 것만 알려준다
+  const generating = status === "IN_PROGRESS";
+  const leaveGuard = useUnsavedChangesGuard(false, {
+    confirmLeave: generating,
+  });
 
   // 생성이 끝나면 완료 표시를 잠깐 보여준 뒤 완성 화면으로 이동
   useEffect(() => {
@@ -81,7 +88,7 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
             title="영상을 생성하고 있습니다"
             completedTitle="영상 생성이 완료되었습니다"
             completedDescription="완성된 영상 화면으로 이동합니다."
-            footnote="생성이 완료되면 자동으로 다음 화면으로 이동합니다. 이 화면을 벗어나도 생성은 계속돼요."
+            footnote="생성이 완료되면 자동으로 다음 화면으로 이동합니다. 이 화면을 벗어나도 생성은 계속되고, 임시저장에서 다시 확인할 수 있어요."
             steps={GENERATION_JOB_STEPS}
             currentStep={data?.step}
             estimatedMinutes={data?.estimatedMinutes}
@@ -90,6 +97,18 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
           />
         )}
       </main>
+
+      <ConfirmDialog
+        open={leaveGuard.reason === "leave"}
+        title="영상은 계속 만들어지고 있어요"
+        description={
+          "화면을 나가도 영상 생성은 멈추지 않아요.\n완성되면 임시저장에서 이어서 확인할 수 있어요."
+        }
+        cancelLabel="계속 보기"
+        confirmLabel="나가기"
+        onCancel={leaveGuard.cancel}
+        onConfirm={leaveGuard.confirm}
+      />
     </>
   );
 }

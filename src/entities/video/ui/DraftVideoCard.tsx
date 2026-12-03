@@ -40,9 +40,11 @@ export function DraftVideoCard({ draft, actions }: DraftVideoCardProps) {
           tone={
             draft.failed
               ? "danger"
-              : draft.step === "STORYBOARD"
-                ? "success"
-                : "info"
+              : draft.step === "GENERATION"
+                ? "warning"
+                : draft.step === "STORYBOARD"
+                  ? "success"
+                  : "info"
           }
           className="shrink-0"
         >

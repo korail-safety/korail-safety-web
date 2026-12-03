@@ -12,6 +12,8 @@ export type VideoStatus = keyof typeof VIDEO_STATUS;
 export const DRAFT_STEP = {
   ANALYSIS: "보고서 분석",
   STORYBOARD: "스토리보드",
+  // 영상 생성을 시작한 작업 (생성 중·실패·완성 후 저장 전)
+  GENERATION: "영상 생성",
 } as const;
 export type DraftStep = keyof typeof DRAFT_STEP;
 

@@ -191,7 +191,7 @@ interface MockDraft {
   id: string;
   title: string;
   updatedAt: string;
-  step: "ANALYSIS" | "STORYBOARD";
+  step: "ANALYSIS" | "STORYBOARD" | "GENERATION";
   failed: boolean;
 }
 
