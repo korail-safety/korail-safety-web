@@ -15,6 +15,8 @@ export interface DraftVideo {
   step: DraftStep;
   /** 그 단계 작업(분석·스토리보드·영상 생성)이 실패했는지 → "오류 발생" */
   failed: boolean;
+  /** 그 단계 작업이 아직 진행 중인지 (예: 분석 중에 뒤로가기로 나간 작업) */
+  inProgress?: boolean;
 }
 
 export interface DraftsParams {
@@ -42,8 +44,9 @@ export function getDraftResumeRoute(draft: DraftVideo) {
   // 영상 생성 단계는 진행 화면으로 (생성 중이면 진행 상황, 끝났으면 완성 화면, 실패면 다시 시도)
   if (draft.step === "GENERATION") return ROUTES.videoGeneration(draft.id);
   if (draft.step === "STORYBOARD") return ROUTES.videoStoryboard(draft.id);
-  // 분석이 실패했으면 분석 화면(다시 시도), 아니면 분석 결과 화면
-  return draft.failed
+  // 분석이 실패했거나 아직 진행 중이면 분석 화면(다시 시도 / 진행 상황, 끝나면 결과로 자동 이동),
+  // 끝났으면 분석 결과 화면
+  return draft.failed || draft.inProgress
     ? ROUTES.videoAnalysis(draft.id)
     : ROUTES.videoAnalysisResult(draft.id);
 }
