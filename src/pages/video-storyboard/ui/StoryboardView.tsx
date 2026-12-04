@@ -11,6 +11,10 @@ interface StoryboardViewProps {
   retrying?: boolean;
   /** 장면 구성 자체가 실패했을 때 처음부터 다시 만들기 */
   onRetry: () => void;
+  /** 장면 하나가 실패했을 때 수정 요청 없이 그 장면만 다시 만들기 */
+  onRegenerateScene: () => void;
+  /** 장면 다시 만들기를 누를 수 없을 때 (요청 중, 영상 생성 중 등) */
+  regenerateDisabled?: boolean;
 }
 
 // 장면 설명은 3줄 높이로 고정 (장면마다 설명 길이가 달라도 카드 높이가 바뀌지 않게, 넘치면 안에서 스크롤)
@@ -45,6 +49,8 @@ export function StoryboardView({
   sceneIndex,
   retrying,
   onRetry,
+  onRegenerateScene,
+  regenerateDisabled,
 }: StoryboardViewProps) {
   const scenes = storyboard?.scenes ?? [];
   const scene = scenes.find((item) => item.index === sceneIndex);
@@ -135,9 +141,17 @@ export function StoryboardView({
               이 장면을 만들지 못했습니다.
             </p>
             <p className="text-sm text-ink-secondary">
-              오른쪽에 수정 요청을 입력해 다시 만들어 보세요.
+              그대로 다시 만들거나, 오른쪽에 수정 요청을 입력해 보세요.
               {scene.errorCode && ` (오류 코드 ${scene.errorCode})`}
             </p>
+            <Button
+              variant="secondary"
+              className="mt-3"
+              disabled={regenerateDisabled}
+              onClick={onRegenerateScene}
+            >
+              다시 만들기
+            </Button>
           </div>
         ) : null}
       </div>

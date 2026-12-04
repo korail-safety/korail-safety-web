@@ -21,6 +21,8 @@ export function Textarea({
   id,
   rows = 4,
   className,
+  maxLength,
+  value,
   ...props
 }: TextareaProps) {
   const generatedId = useId();
@@ -47,13 +49,33 @@ export function Textarea({
             ? "border-danger"
             : "border-canvas focus:border-primary focus:ring-1 focus:ring-primary",
         )}
+        maxLength={maxLength}
+        value={value}
         {...props}
       />
-      <FieldError
-        id={errorId}
-        message={error}
-        reserveSpace={reserveErrorSpace}
-      />
+      {/* maxLength가 있으면 에러 문구 오른쪽에 "현재/최대" 글자 수를 보여준다 */}
+      {maxLength !== undefined ? (
+        <div className="flex items-start gap-3">
+          <FieldError
+            id={errorId}
+            message={error}
+            reserveSpace={reserveErrorSpace}
+            className="min-w-0 flex-1"
+          />
+          <span
+            aria-live="polite"
+            className="shrink-0 text-2xs leading-3 text-ink-secondary"
+          >
+            {String(value ?? "").length}/{maxLength}
+          </span>
+        </div>
+      ) : (
+        <FieldError
+          id={errorId}
+          message={error}
+          reserveSpace={reserveErrorSpace}
+        />
+      )}
     </div>
   );
 }

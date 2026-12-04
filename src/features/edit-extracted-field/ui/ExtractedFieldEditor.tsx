@@ -3,6 +3,8 @@
 import { EXTRACTED_FIELD, type ExtractedFieldKey } from "@/entities/video";
 import { Button, ChevronLeftIcon, Textarea } from "@/shared/ui";
 
+import { EXTRACTED_FIELD_MAX_LENGTH } from "../model/limits";
+
 interface ExtractedFieldEditorProps {
   fieldKey: ExtractedFieldKey;
   value: string;
@@ -46,6 +48,7 @@ export function ExtractedFieldEditor({
         placeholder="내용을 입력해 주세요."
         value={value}
         error={error}
+        maxLength={EXTRACTED_FIELD_MAX_LENGTH}
         autoFocus
         onChange={(event) => onChange(event.target.value)}
       />
