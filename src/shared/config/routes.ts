@@ -1,6 +1,8 @@
 export const ROUTES = {
   home: "/",
   login: "/login",
+  /** 로그인 만료로 돌아온 로그인 화면 (안내 문구 표시) */
+  loginExpired: "/login?expired=1",
   signup: "/signup",
   findAccount: "/find-account",
   videoCreate: "/videos/new",
