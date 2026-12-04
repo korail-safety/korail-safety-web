@@ -3,11 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 
-import { meQueryKey } from "@/entities/session";
 import { ROUTES } from "@/shared/config";
 import { Button, Checkbox, PasswordField, TextField } from "@/shared/ui";
 
@@ -19,6 +18,7 @@ export function LoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { mutate: login, isPending, isError } = useLogin();
+  const expired = useExpiredNotice();
 
   const {
     register,
@@ -42,9 +42,8 @@ export function LoginForm() {
       {
         onSuccess: () => {
           setRememberedId(rememberId ? id : null);
-          // 이전 사용자 정보가 남지 않도록 다시 불러오게 한다
-          queryClient.removeQueries({ queryKey: meQueryKey });
-          // TODO: 토큰 저장 방식 확정 후 처리
+          // 이전 사용자(또는 만료 전) 데이터가 남지 않도록 캐시를 모두 비운다
+          queryClient.clear();
           router.push(ROUTES.videoCreate);
         },
       },
@@ -106,8 +105,21 @@ export function LoginForm() {
 
       {/* 메시지 자리를 미리 확보해 에러 시 레이아웃이 밀리지 않게 한다 */}
       <p role="alert" className="mt-[21px] h-[18px] text-xs text-danger">
-        {isError && "아이디 또는 비밀번호를 확인해 주세요."}
+        {isError
+          ? "아이디 또는 비밀번호를 확인해 주세요."
+          : expired && "로그인이 만료되었어요. 다시 로그인해 주세요."}
       </p>
     </form>
+  );
+}
+
+const noop = () => () => {};
+
+/** 로그인 만료로 돌아왔는지 (/login?expired=1). 서버 렌더링 땐 false */
+function useExpiredNotice() {
+  return useSyncExternalStore(
+    noop,
+    () => new URLSearchParams(window.location.search).has("expired"),
+    () => false,
   );
 }

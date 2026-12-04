@@ -54,6 +54,14 @@ export function LibraryVideoPage({ videoId }: { videoId: string }) {
                       |
                     </span>
                     {data.accidentType?.name ?? "미분류"}
+                    {data.reportFileName && (
+                      <>
+                        <span className="mx-2 text-canvas" aria-hidden="true">
+                          |
+                        </span>
+                        보고서 {data.reportFileName}
+                      </>
+                    )}
                   </p>
                 </>
               ) : (

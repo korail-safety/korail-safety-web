@@ -10,7 +10,10 @@ import {
   VIDEO_CREATION_STEP,
   VIDEO_CREATION_STEPS,
 } from "@/entities/video";
-import { useReviseStoryboard } from "@/features/revise-storyboard";
+import {
+  REVISION_PROMPT_MAX_LENGTH,
+  useReviseStoryboard,
+} from "@/features/revise-storyboard";
 import { useSaveVideoDraft } from "@/features/save-video-draft";
 import { useStartGeneration } from "@/features/start-generation";
 import { getApiErrorCode } from "@/shared/api";
@@ -88,20 +91,18 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
     setPromptError(undefined);
   };
 
-  const handleRevise = () => {
-    if (!prompt.trim()) {
-      setPromptError("수정할 내용을 입력해 주세요.");
-      return;
-    }
-    const target = sceneIndex;
+  /** 장면 하나를 다시 만든다. 수정 요청(text)이 비어 있으면 원래 내용 그대로 다시 만든다 */
+  const requestRevision = (target: number, text: string) =>
     revise.mutate(
-      { sceneIndex: target, prompt: prompt.trim() },
+      { sceneIndex: target, prompt: text },
       {
         onSuccess: () => {
-          setPrompts((prev) => ({ ...prev, [target]: "" }));
+          if (text) setPrompts((prev) => ({ ...prev, [target]: "" }));
           showToast(
             "success",
-            `장면 ${target} 수정 요청을 보냈어요. 이 장면만 다시 만들고 있어요.`,
+            text
+              ? `장면 ${target} 수정 요청을 보냈어요. 이 장면만 다시 만들고 있어요.`
+              : `장면 ${target}을 다시 만들고 있어요.`,
           );
         },
         onError: (error) =>
@@ -109,11 +110,21 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             "error",
             getApiErrorCode(error) === "STORYBOARD_IN_PROGRESS"
               ? "이 장면은 이미 다시 만드는 중이에요."
-              : "수정 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+              : "요청에 실패했습니다. 잠시 후 다시 시도해 주세요.",
           ),
       },
     );
+
+  const handleRevise = () => {
+    if (!prompt.trim()) {
+      setPromptError("수정할 내용을 입력해 주세요.");
+      return;
+    }
+    requestRevision(sceneIndex, prompt.trim());
   };
+
+  // 실패한 장면을 수정 요청 없이 그대로 다시 만든다 (입력 중인 수정 프롬프트는 건드리지 않는다)
+  const handleRegenerateScene = () => requestRevision(sceneIndex, "");
 
   const handleRetry = () =>
     restart.mutate(undefined, {
@@ -228,6 +239,8 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
                     sceneIndex={sceneIndex}
                     retrying={restart.isPending}
                     onRetry={handleRetry}
+                    onRegenerateScene={handleRegenerateScene}
+                    regenerateDisabled={sceneBusy || revise.isPending}
                   />
                 )}
               </div>
@@ -249,6 +262,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
                   "이 장면에서 수정하고 싶은 내용을 입력해 주세요.\n예시) 기관사가 무전기를 들고 있는 모습으로 바꿔 줘."
                 }
                 value={prompt}
+                maxLength={REVISION_PROMPT_MAX_LENGTH}
                 error={promptError}
                 disabled={sceneBusy}
                 onChange={(event) => {
