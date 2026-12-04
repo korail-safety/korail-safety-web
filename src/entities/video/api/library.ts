@@ -22,6 +22,8 @@ export interface LibraryVideoDetail extends LibraryVideo {
   /** 누르면 "제목.mp4"로 내려받는 주소 (S3 임시 주소, 1시간 뒤 만료) */
   downloadUrl?: string;
   durationSec: number;
+  /** 영상을 만든 보고서의 원본 파일명 (보고서가 없으면 null) */
+  reportFileName?: string | null;
 }
 
 export interface LibraryVideosParams {
