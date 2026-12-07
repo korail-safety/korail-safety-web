@@ -53,9 +53,9 @@ export function ReportUploadSection() {
           disabled={state.status !== "success" || startAnalysis.isPending}
           onClick={handleStart}
         >
-          {startAnalysis.isPending ? "요청 중..." : "영상 제작"}
+          {startAnalysis.isPending ? "요청 중..." : "보고서 분석"}
         </Button>
-        {/* 메시지 자리를 미리 확보해 에러 시 레이아웃이 밀리지 않게 한다 */}
+
         <p role="alert" className="h-[18px] text-xs text-danger">
           {startAnalysis.isError &&
             "분석을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요."}

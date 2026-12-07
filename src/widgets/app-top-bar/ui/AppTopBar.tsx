@@ -3,9 +3,7 @@ import { Fragment } from "react";
 import { cn } from "@/shared/lib";
 
 interface AppTopBarProps {
-  /** 예: ["홈", "대시보드"], ["① 업로드", "② 보고서 분석", ...] */
   items: readonly string[];
-  /** 강조할 항목 순서 (영상 제작 단계 표시용). 없으면 강조 없음 */
   currentIndex?: number;
 }
 

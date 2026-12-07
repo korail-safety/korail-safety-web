@@ -1,6 +1,5 @@
 import { BrandLogo } from "@/shared/ui";
 
-// 1280px 이상에서만 보이는 왼쪽 브랜드 패널. 너비를 고정해 문구가 줄바꿈되지 않게 한다.
 export function AuthBrandPanel() {
   return (
     <aside className="relative hidden w-[583px] shrink-0 flex-col justify-center bg-navy px-16 pb-[68px] whitespace-nowrap text-white xl:flex">
