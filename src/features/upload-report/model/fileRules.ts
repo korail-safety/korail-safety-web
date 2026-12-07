@@ -1,7 +1,7 @@
-// 서버 규칙과 맞출 것: PDF·한글(HWP, HWPX), 최대 20MB (서버 .env MAX_REPORT_SIZE_MB)
-// 한글 파일은 서버가 PDF로 바꿔서 저장한다
-export const ACCEPTED_EXTENSIONS = [".pdf", ".hwp", ".hwpx"] as const;
-// 파일 선택 창에 보여줄 형식. 한글 파일은 브라우저·OS마다 MIME 타입이 제각각이라 확장자로 거른다
+// 서버 규칙과 맞출 것: PDF만, 최대 20MB (서버 .env MAX_REPORT_SIZE_MB)
+// 한글(HWP) 파일은 서버 변환 없이, 사용자가 한글에서 PDF로 저장해 올리도록 안내한다
+export const ACCEPTED_EXTENSIONS = [".pdf"] as const;
+// 파일 선택 창에 보여줄 형식
 export const ACCEPT_ATTRIBUTE = [
   ...ACCEPTED_EXTENSIONS,
   "application/pdf",

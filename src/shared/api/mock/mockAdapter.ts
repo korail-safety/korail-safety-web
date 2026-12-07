@@ -14,6 +14,8 @@ import {
 import {
   getMockStoryboard,
   hasMockStoryboard,
+  isMockSceneBusy,
+  type MockRevision,
   reviseMockScene,
   startMockStoryboard,
 } from "./storyboardData";
@@ -472,14 +474,22 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   }
   const revisionMatch = url.match(/^\/videos\/([^/]+)\/storyboard\/revisions$/);
   if (method === "POST" && revisionMatch) {
-    const body = parseBody(config) as { sceneIndex?: number; prompt?: string };
-    if (!body.prompt?.trim()) return fail(config, 400, "INVALID_INPUT");
+    const body = parseBody(config) as MockRevision & { sceneIndex?: number };
+    const sceneIndex = Number(body.sceneIndex);
     if (
-      !reviseMockScene(revisionMatch[1], Number(body.sceneIndex), body.prompt)
+      !body.imageInstruction?.trim() &&
+      !body.motionInstruction?.trim() &&
+      !body.narration?.trim() &&
+      !body.regenerate
     ) {
       return fail(config, 400, "INVALID_INPUT");
     }
-    return ok(config, null, 202);
+    if (isMockSceneBusy(revisionMatch[1], sceneIndex)) {
+      return fail(config, 409, "STORYBOARD_IN_PROGRESS");
+    }
+    const result = reviseMockScene(revisionMatch[1], sceneIndex, body);
+    if (!result) return fail(config, 400, "INVALID_INPUT");
+    return ok(config, result, 202);
   }
 
   // 완성 영상 · 저장

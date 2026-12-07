@@ -2,7 +2,8 @@
 // - 처음 만들기: 3초 동안 장면 구성 → 장면 12개가 0.8초 간격으로 하나씩 완성
 // - 주소에 "storyboard-fail"이 들어간 작업: 장면 구성부터 실패 (다시 만들기 누르면 성공)
 // - 주소에 "scene-fail"이 들어간 작업: 5번 장면만 실패
-// - 수정 요청: 그 장면만 3초 동안 다시 만들고 버전이 올라감. 요청에 "fail"이 있으면 실패
+// - 이미지 수정·동작 수정·다시 만들기: 그 장면만 3초 동안 다시 만들고 버전이 올라감. 요청에 "fail"이 있으면 실패
+// - 나레이션 수정: 바로 반영 (예상 길이 = 글자 수 / 4초)
 
 const SETUP_MS = 3000;
 const SCENE_GAP_MS = 800;
@@ -30,10 +31,17 @@ interface SceneState {
   willFail: boolean;
 }
 
+interface SceneText {
+  description?: string;
+  durationSec?: number;
+  motionInstruction?: string;
+}
+
 interface StoryboardState {
   startedAt: number;
   setupFails: boolean;
   scenes: Map<number, SceneState>;
+  texts: Map<number, SceneText>;
 }
 
 const states = new Map<string, StoryboardState>();
@@ -57,25 +65,61 @@ export function startMockStoryboard(videoId: string) {
     // 첫 시도만 실패
     setupFails: !prev && videoId.includes("storyboard-fail"),
     scenes: new Map(),
+    texts: new Map(),
   });
   return true;
 }
 
 /** 장면 하나 수정. 없는 장면이면 false */
+export interface MockRevision {
+  imageInstruction?: string | null;
+  motionInstruction?: string | null;
+  narration?: string | null;
+  regenerate?: boolean;
+}
+
+/** 장면 수정. 성공하면 서버처럼 { generationId, description, durationSec }, 장면 번호가 틀리면 null */
 export function reviseMockScene(
   videoId: string,
   sceneIndex: number,
-  prompt: string,
+  body: MockRevision,
 ) {
   const state = states.get(videoId);
-  if (!state || sceneIndex < 1 || sceneIndex > SCENE_COUNT) return false;
-  const prev = state.scenes.get(sceneIndex);
-  state.scenes.set(sceneIndex, {
-    revision: (prev?.revision ?? 1) + 1,
-    startedAt: Date.now(),
-    willFail: prompt.includes("fail"),
-  });
-  return true;
+  if (!state || sceneIndex < 1 || sceneIndex > SCENE_COUNT) return null;
+  const text = { ...state.texts.get(sceneIndex) };
+  if (body.narration) {
+    text.description = body.narration;
+    text.durationSec = Math.max(
+      2,
+      Math.min(30, Math.floor(body.narration.length / 4)),
+    );
+  }
+  if (body.motionInstruction) text.motionInstruction = body.motionInstruction;
+  state.texts.set(sceneIndex, text);
+
+  const needsAi = Boolean(
+    body.imageInstruction || body.motionInstruction || body.regenerate,
+  );
+  if (needsAi) {
+    const prev = state.scenes.get(sceneIndex);
+    const request = `${body.imageInstruction ?? ""}${body.motionInstruction ?? ""}`;
+    state.scenes.set(sceneIndex, {
+      revision: (prev?.revision ?? 1) + 1,
+      startedAt: Date.now(),
+      willFail: request.includes("fail"),
+    });
+  }
+  return {
+    generationId: needsAi ? Date.now() : null,
+    description: text.description ?? DESCRIPTIONS[sceneIndex - 1],
+    durationSec: text.durationSec ?? 5 + (sceneIndex % 3),
+  };
+}
+
+/** 그 장면이 지금 다시 만드는 중인지 (서버의 409 STORYBOARD_IN_PROGRESS 흉내) */
+export function isMockSceneBusy(videoId: string, sceneIndex: number) {
+  const revised = states.get(videoId)?.scenes.get(sceneIndex);
+  return revised !== undefined && Date.now() < revised.startedAt + REVISE_MS;
 }
 
 export function getMockStoryboard(videoId: string) {
@@ -105,13 +149,15 @@ export function getMockStoryboard(videoId: string) {
       now < readyAt ? "IN_PROGRESS" : failed ? "FAILED" : "COMPLETED";
     // 수정 중에는 이전 버전 이미지를 그대로 보여준다
     const shownRevision = status === "COMPLETED" ? revision : revision - 1;
+    const text = state.texts.get(index);
     return {
       index,
       imageUrl: shownRevision >= 1 ? sceneImage(index, shownRevision) : null,
-      description: DESCRIPTIONS[i],
-      durationSec: 5 + (index % 3),
+      description: text?.description ?? DESCRIPTIONS[i],
+      durationSec: text?.durationSec ?? 5 + (index % 3),
       status,
       errorCode: status === "FAILED" ? "E-201" : null,
+      motionInstruction: text?.motionInstruction ?? null,
     };
   });
 

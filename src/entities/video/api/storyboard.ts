@@ -18,6 +18,8 @@ export interface StoryboardScene {
   /** 이 장면 이미지를 만드는 중 / 완료 / 실패 */
   status: GenerationStatus;
   errorCode: string | null;
+  /** 이 장면에 마지막으로 입력한 영상 동작 요청 (없으면 null) */
+  motionInstruction?: string | null;
 }
 
 export interface StoryboardResponse {

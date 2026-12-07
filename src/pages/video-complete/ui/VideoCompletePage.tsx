@@ -78,7 +78,7 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
                     <SaveVideoForm
                       formId={FORM_ID}
                       videoId={videoId}
-                      defaultFileName={data.suggestedFileName}
+                      defaultFileName={data.suggestedFileName ?? ""}
                       onSaved={() => setSaved(true)}
                       onError={() => setErrorToastId(Date.now())}
                       onPendingChange={setSaving}
@@ -89,7 +89,16 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
             </div>
           )}
 
-          <div className="mt-6 flex shrink-0 flex-col sm:flex-row sm:justify-end">
+          <div className="mt-6 flex shrink-0 flex-col gap-2.5 sm:flex-row sm:justify-end">
+            {/* 마음에 안 드는 장면이 있으면 스토리보드에서 고치고 다시 생성한다.
+                다시 생성하면 고친 장면만 새로 만들고 나머지 장면 영상은 재사용된다 */}
+            <Button
+              variant="secondary"
+              disabled={saving}
+              onClick={() => router.push(ROUTES.videoStoryboard(videoId))}
+            >
+              이전: 스토리보드 수정
+            </Button>
             <Button type="submit" form={FORM_ID} disabled={!data || saving}>
               {saving ? "저장 중..." : "라이브러리에 저장"}
             </Button>
