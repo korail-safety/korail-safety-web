@@ -80,6 +80,13 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
   const imagePrompt = imagePrompts[sceneIndex] ?? "";
   const savedMotion = scene?.motionInstruction ?? "";
   const motionPrompt = motionDrafts[sceneIndex] ?? savedMotion;
+  // 동작은 이미지가 그대로라 눈에 안 보이므로, 반영됐는지를 안내 문구로 알려준다
+  const motionHint =
+    motionPrompt.trim() !== savedMotion
+      ? "ⓘ 아직 반영되지 않았어요. [동작 반영하기]를 눌러야 영상에 적용돼요."
+      : savedMotion
+        ? "ⓘ 입력한 동작이 반영돼 있어요. 영상을 만들 때 이 동작으로 만들어요."
+        : "ⓘ 입력하지 않으면 AI가 장면에 맞게 동작을 정해요.";
   const editingNarration =
     narrationDraft?.index === sceneIndex ? narrationDraft.text : null;
 
@@ -295,7 +302,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
           )}
 
           <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
-            {/* 왼쪽: 스토리보드 카드 + (있으면) 카드 밖 아래에 영상 동작 */}
+            {/* 왼쪽: 스토리보드 카드 */}
             <div className="flex flex-col gap-3">
               <section className={CARD}>
                 <div className="flex items-center justify-between gap-3">
@@ -352,17 +359,6 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
                   )}
                 </div>
               </section>
-              {/* 동작 수정은 이미지가 그대로라 눈에 안 보이므로, 지금 반영된 동작을 따로 보여준다
-                (보고서 화면의 "AI가 참고한 문장"과 같은 인용 모양) */}
-              {scene?.motionInstruction && (
-                <div className="rounded-lg border-l-3 border-primary bg-white px-4 py-3 text-[13px] leading-relaxed">
-                  <p className="flex gap-1 text-xs font-bold text-ink-secondary">
-                    장면 {sceneIndex} ·
-                    <span className="text-primary">영상 동작</span>
-                  </p>
-                  <p className="mt-1 text-ink">{scene.motionInstruction}</p>
-                </div>
-              )}
             </div>
 
             {/* lg:h-0 + min-h-full: 오른쪽 카드는 줄 높이에 영향을 주지 않고 왼쪽 스토리보드 카드 높이에 맞춘다 */}
@@ -479,7 +475,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
                       ? "ⓘ 장면을 만드는 동안에는 수정할 수 없어요."
                       : tab === "image"
                         ? `ⓘ 이 장면(${sceneIndex}번) 이미지만 다시 그려요. 다른 장면은 그대로예요.`
-                        : "ⓘ 입력하지 않으면 AI가 장면에 맞게 동작을 정해요."}
+                        : motionHint}
                 </p>
               </div>
             </section>
