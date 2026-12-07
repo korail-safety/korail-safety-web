@@ -60,9 +60,6 @@ export function LoginForm() {
         철도 안전교육 콘텐츠 제작 자동화 시스템
       </p>
       <h2 className="mt-4 text-2xl font-bold text-ink sm:text-3xl">로그인</h2>
-      <p className="mt-1 text-sm text-ink-secondary">
-        업무 계정으로 로그인해 주세요.
-      </p>
 
       <div className="mt-[46px] flex flex-col gap-2">
         <TextField
