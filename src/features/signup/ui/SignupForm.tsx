@@ -20,6 +20,7 @@ import {
 import { useCheckIdDuplicate, useSignup } from "../api/signup";
 import { SIGNUP_ERROR_CODE } from "../api/errorCodes";
 import { signupSchema, type SignupFormValues } from "../model/schema";
+import { TermsDialog } from "./TermsDialog";
 
 export function SignupForm() {
   const router = useRouter();
@@ -30,6 +31,8 @@ export function SignupForm() {
   const [checkedId, setCheckedId] = useState<string | null>(null);
   // 특정 필드에 표시할 수 없는 가입 실패 메시지
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // 약관 내용 보기 모달
+  const [termsOpen, setTermsOpen] = useState(false);
 
   const {
     register,
@@ -37,6 +40,7 @@ export function SignupForm() {
     handleSubmit,
     trigger,
     getValues,
+    setValue,
     setError,
     clearErrors,
     formState: { errors },
@@ -199,11 +203,28 @@ export function SignupForm() {
         </div>
       </div>
       <div className="mt-4 flex flex-col">
-        <Checkbox
-          label="[필수] 이용약관 및 개인정보 수집 동의 보기"
-          {...register("agreeTerms")}
-        />
+        <div className="flex items-center justify-between gap-3">
+          <Checkbox
+            label="[필수] 이용약관 및 개인정보 수집 동의"
+            {...register("agreeTerms")}
+          />
+          <button
+            type="button"
+            onClick={() => setTermsOpen(true)}
+            className="shrink-0 cursor-pointer text-xs text-ink-secondary underline underline-offset-2 hover:text-ink"
+          >
+            보기
+          </button>
+        </div>
         <FieldError message={errors.agreeTerms?.message} />
+        <TermsDialog
+          open={termsOpen}
+          onClose={() => setTermsOpen(false)}
+          onAgree={() => {
+            setValue("agreeTerms", true, { shouldValidate: true });
+            setTermsOpen(false);
+          }}
+        />
       </div>
 
       <Button
