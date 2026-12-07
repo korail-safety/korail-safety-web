@@ -75,7 +75,7 @@ export function Textarea({
       </div>
       {/* maxLength가 있으면 에러 문구 오른쪽에 "현재/최대" 글자 수를 보여준다 */}
       {counter !== null && !counterInside ? (
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 -mt-1">
           <FieldError
             id={errorId}
             message={error}
