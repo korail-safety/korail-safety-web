@@ -272,6 +272,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
           {generating && (
             <Alert
               className="mt-5 min-h-0"
+              actionsPlacement="end"
               title="영상을 만들고 있어요"
               description="생성이 끝날 때까지 장면을 수정할 수 없어요."
               actions={
@@ -287,6 +288,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
           {generated && (
             <Alert
               className="mt-5 min-h-0"
+              actionsPlacement="end"
               title="완성된 영상이 있어요"
               description="장면을 고쳐서 다시 생성하면 새 영상으로 바뀌어요."
               actions={
