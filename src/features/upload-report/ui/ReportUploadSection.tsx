@@ -30,7 +30,7 @@ export function ReportUploadSection() {
         <Dropzone
           className="mt-4 lg:flex-1"
           accept={ACCEPT_ATTRIBUTE}
-          hint={`PDF·한글(HWP) 파일 · 최대 ${MAX_FILE_SIZE_MB}MB`}
+          hint={`PDF 파일 · 최대 ${MAX_FILE_SIZE_MB}MB · 한글 파일은 한글에서 PDF로 저장한 뒤 올려 주세요`}
           error={zoneError}
           hasFile={state.status !== "idle"}
           disabled={state.status === "uploading"}

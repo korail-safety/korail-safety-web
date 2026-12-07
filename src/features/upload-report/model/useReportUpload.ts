@@ -22,7 +22,7 @@ type UploadState =
 const INVALID_FILE_ERROR: DropzoneError = {
   title: "파일을 업로드할 수 없습니다",
   description:
-    "PDF 또는 한글(HWP) 파일인지, 암호가 걸려 있지 않은지 확인해 주세요.",
+    "PDF 파일인지, 암호가 걸려 있지 않은지 확인해 주세요. 한글 파일은 한글에서 PDF로 저장한 뒤 올려 주세요.",
 };
 
 const TOO_LARGE_ERROR: DropzoneError = {
