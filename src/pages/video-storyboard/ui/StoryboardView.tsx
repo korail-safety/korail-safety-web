@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 
 import type { StoryboardResponse } from "@/entities/video";
 import { cn, stripUrlQuery } from "@/shared/lib";
-import { Button } from "@/shared/ui";
+import { Button, PencilIcon, Textarea } from "@/shared/ui";
 
 interface StoryboardViewProps {
   storyboard?: StoryboardResponse;
@@ -15,6 +15,17 @@ interface StoryboardViewProps {
   onRegenerateScene: () => void;
   /** 장면 다시 만들기를 누를 수 없을 때 (요청 중, 영상 생성 중 등) */
   regenerateDisabled?: boolean;
+  /** 나레이션 [수정]을 보여줄지 (장면을 만드는 중·영상 생성 중이면 false) */
+  narrationEditable?: boolean;
+  /** 고치는 중인 나레이션. null이면 보기 모드 */
+  narrationDraft: string | null;
+  narrationMaxLength: number;
+  narrationSaving?: boolean;
+  narrationError?: string;
+  onNarrationEdit: () => void;
+  onNarrationChange: (text: string) => void;
+  onNarrationCancel: () => void;
+  onNarrationSave: () => void;
 }
 
 // 장면 설명은 3줄 높이로 고정 (장면마다 설명 길이가 달라도 카드 높이가 바뀌지 않게, 넘치면 안에서 스크롤)
@@ -51,6 +62,15 @@ export function StoryboardView({
   onRetry,
   onRegenerateScene,
   regenerateDisabled,
+  narrationEditable,
+  narrationDraft,
+  narrationMaxLength,
+  narrationSaving,
+  narrationError,
+  onNarrationEdit,
+  onNarrationChange,
+  onNarrationCancel,
+  onNarrationSave,
 }: StoryboardViewProps) {
   const scenes = storyboard?.scenes ?? [];
   const scene = scenes.find((item) => item.index === sceneIndex);
@@ -156,18 +176,64 @@ export function StoryboardView({
         ) : null}
       </div>
 
-      <p className={CAPTION}>
-        <span className="font-bold">장면 {scene.index}</span>
-        {scene.durationSec !== null && (
-          <span className="text-ink-secondary">
-            {" "}
-            · 예상 {scene.durationSec}초
-          </span>
-        )}
-        {scene.description && (
-          <span className="text-ink-secondary"> — {scene.description}</span>
-        )}
-      </p>
+      {narrationDraft !== null ? (
+        // 나레이션 고치기: 이 자리만 입력창으로 바뀐다 (고치는 동안만 카드가 조금 길어짐)
+        <div className="flex flex-col gap-2">
+          <Textarea
+            rows={3}
+            autoFocus
+            aria-label={`장면 ${scene.index} 나레이션`}
+            value={narrationDraft}
+            maxLength={narrationMaxLength}
+            counterPosition="inside"
+            error={narrationError}
+            disabled={narrationSaving}
+            onChange={(event) => onNarrationChange(event.target.value)}
+          />
+          <div className="flex justify-end -mt-5 gap-2">
+            <Button
+              size="xs"
+              variant="secondary"
+              disabled={narrationSaving}
+              onClick={onNarrationCancel}
+            >
+              취소
+            </Button>
+            <Button
+              size="xs"
+              disabled={narrationSaving}
+              onClick={onNarrationSave}
+            >
+              {narrationSaving ? "저장 중..." : "저장"}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className={CAPTION}>
+          <span className="font-bold">장면 {scene.index}</span>
+          {scene.durationSec !== null && (
+            <span className="text-ink-secondary">
+              {" "}
+              · 예상 {scene.durationSec}초
+            </span>
+          )}
+          {scene.description && (
+            <span className="text-ink-secondary"> — {scene.description}</span>
+          )}
+          {/* 나레이션 문장 바로 뒤에 붙는 수정 버튼 (연필 아이콘) */}
+          {narrationEditable && (
+            <button
+              type="button"
+              onClick={onNarrationEdit}
+              aria-label="나레이션 수정"
+              title="나레이션 수정"
+              className="ml-1.5 inline-flex cursor-pointer items-center align-middle text-ink-secondary hover:text-primary focus-visible:text-primary"
+            >
+              <PencilIcon width={13} height={13} />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

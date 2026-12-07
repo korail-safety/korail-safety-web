@@ -12,13 +12,14 @@ import {
 } from "@/entities/video";
 import {
   REVISION_PROMPT_MAX_LENGTH,
+  type SceneRevision,
   useReviseStoryboard,
 } from "@/features/revise-storyboard";
 import { useSaveVideoDraft } from "@/features/save-video-draft";
 import { useStartGeneration } from "@/features/start-generation";
 import { getApiErrorCode } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
-import { useUnsavedChangesGuard } from "@/shared/lib";
+import { cn, useUnsavedChangesGuard } from "@/shared/lib";
 import {
   Alert,
   Button,
@@ -38,6 +39,13 @@ interface ToastState {
   message: string;
 }
 
+type RevisionTab = "image" | "motion";
+
+const REVISION_TABS: { key: RevisionTab; label: string }[] = [
+  { key: "image", label: "이미지" },
+  { key: "motion", label: "영상 동작" },
+];
+
 const CARD =
   "flex flex-col rounded-card bg-white p-5 sm:px-6 sm:px-[26px] sm:pb-[26px]";
 
@@ -55,11 +63,38 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
   const sceneIndex = Math.min(selectedIndex, Math.max(scenes.length, 1));
   const scene = scenes.find((item) => item.index === sceneIndex);
 
-  // 장면마다 따로 쓰는 수정 요청 (장면을 넘겨도 쓰던 내용이 남아 있게)
-  const [prompts, setPrompts] = useState<Record<number, string>>({});
-  const [promptError, setPromptError] = useState<string>();
-  const prompt = prompts[sceneIndex] ?? "";
-  const hasUnsent = Object.values(prompts).some((text) => text.trim());
+  // 오른쪽 카드 탭: 이미지(다시 그림) / 영상 동작(이미지는 그대로, 영상 프롬프트만)
+  const [tab, setTab] = useState<RevisionTab>("image");
+  // 장면마다 따로 쓰는 입력 (장면을 넘겨도 쓰던 내용이 남아 있게)
+  const [imagePrompts, setImagePrompts] = useState<Record<number, string>>({});
+  // 동작은 고친 장면만 담는다. 없으면 지금 반영된 동작(motionInstruction)을 보여준다
+  const [motionDrafts, setMotionDrafts] = useState<Record<number, string>>({});
+  // 고치는 중인 나레이션 (한 장면만)
+  const [narrationDraft, setNarrationDraft] = useState<{
+    index: number;
+    text: string;
+  } | null>(null);
+  const [inputError, setInputError] = useState<string>();
+  const [narrationError, setNarrationError] = useState<string>();
+
+  const imagePrompt = imagePrompts[sceneIndex] ?? "";
+  const savedMotion = scene?.motionInstruction ?? "";
+  const motionPrompt = motionDrafts[sceneIndex] ?? savedMotion;
+  const editingNarration =
+    narrationDraft?.index === sceneIndex ? narrationDraft.text : null;
+
+  const hasUnsent =
+    Object.values(imagePrompts).some((text) => text.trim()) ||
+    Object.entries(motionDrafts).some(
+      ([index, text]) =>
+        text.trim() !==
+        (scenes.find((item) => item.index === Number(index))
+          ?.motionInstruction ?? ""),
+    ) ||
+    (narrationDraft !== null &&
+      narrationDraft.text.trim() !==
+        (scenes.find((item) => item.index === narrationDraft.index)
+          ?.description ?? ""));
   // "임시저장" 버튼을 눌렀으면 이 화면에서는 다시 묻지 않는다
   // (작업 내용은 서버에 바로 저장되므로, 이후 나갈 때는 쓰다 만 입력만 확인)
   const [draftSaved, setDraftSaved] = useState(false);
@@ -88,43 +123,92 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
 
   const changeScene = (next: number) => {
     setSelectedIndex(next);
-    setPromptError(undefined);
+    setInputError(undefined);
+    setNarrationError(undefined);
   };
 
-  /** 장면 하나를 다시 만든다. 수정 요청(text)이 비어 있으면 원래 내용 그대로 다시 만든다 */
-  const requestRevision = (target: number, text: string) =>
-    revise.mutate(
-      { sceneIndex: target, prompt: text },
-      {
-        onSuccess: () => {
-          if (text) setPrompts((prev) => ({ ...prev, [target]: "" }));
-          showToast(
-            "success",
-            text
-              ? `장면 ${target} 수정 요청을 보냈어요. 이 장면만 다시 만들고 있어요.`
-              : `장면 ${target}을 다시 만들고 있어요.`,
-          );
-        },
-        onError: (error) =>
-          showToast(
-            "error",
-            getApiErrorCode(error) === "STORYBOARD_IN_PROGRESS"
-              ? "이 장면은 이미 다시 만드는 중이에요."
-              : "요청에 실패했습니다. 잠시 후 다시 시도해 주세요.",
-          ),
+  /** 장면 수정 요청을 보낸다. 409(같은 장면 작업 중)는 따로 안내한다 */
+  const sendRevision = (
+    revision: SceneRevision,
+    successMessage: string,
+    onDone?: () => void,
+  ) =>
+    revise.mutate(revision, {
+      onSuccess: () => {
+        onDone?.();
+        showToast("success", successMessage);
       },
-    );
+      onError: (error) =>
+        showToast(
+          "error",
+          getApiErrorCode(error) === "STORYBOARD_IN_PROGRESS"
+            ? "이 장면은 이미 수정 중이에요. 완료된 뒤 다시 시도해 주세요."
+            : "요청에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+        ),
+    });
 
-  const handleRevise = () => {
-    if (!prompt.trim()) {
-      setPromptError("수정할 내용을 입력해 주세요.");
+  const handleReviseImage = () => {
+    const text = imagePrompt.trim();
+    if (!text) {
+      setInputError("수정할 내용을 입력해 주세요.");
       return;
     }
-    requestRevision(sceneIndex, prompt.trim());
+    const target = sceneIndex;
+    sendRevision(
+      { sceneIndex: target, imageInstruction: text },
+      `장면 ${target} 이미지를 다시 그리고 있어요.`,
+      () => setImagePrompts((prev) => ({ ...prev, [target]: "" })),
+    );
   };
 
-  // 실패한 장면을 수정 요청 없이 그대로 다시 만든다 (입력 중인 수정 프롬프트는 건드리지 않는다)
-  const handleRegenerateScene = () => requestRevision(sceneIndex, "");
+  const handleReviseMotion = () => {
+    const text = motionPrompt.trim();
+    if (!text) {
+      setInputError("영상에서 어떻게 움직일지 입력해 주세요.");
+      return;
+    }
+    if (text === savedMotion) {
+      setInputError("지금 반영된 동작과 같아요.");
+      return;
+    }
+    const target = sceneIndex;
+    sendRevision(
+      { sceneIndex: target, motionInstruction: text },
+      `장면 ${target} 영상 동작을 반영하고 있어요. 이미지는 그대로예요.`,
+      () =>
+        setMotionDrafts((prev) => {
+          const next = { ...prev };
+          delete next[target];
+          return next;
+        }),
+    );
+  };
+
+  // 실패한 장면을 수정 요청 없이 원래 내용으로 다시 만든다 (입력 중인 내용은 건드리지 않는다)
+  const handleRegenerateScene = () =>
+    sendRevision(
+      { sceneIndex, regenerate: true },
+      `장면 ${sceneIndex}을 다시 만들고 있어요.`,
+    );
+
+  const handleSaveNarration = () => {
+    if (!narrationDraft || !scene) return;
+    const text = narrationDraft.text.trim();
+    if (!text) {
+      setNarrationError("나레이션을 입력해 주세요.");
+      return;
+    }
+    // 바뀐 게 없으면 요청 없이 닫는다
+    if (text === (scene.description ?? "")) {
+      setNarrationDraft(null);
+      return;
+    }
+    sendRevision(
+      { sceneIndex: narrationDraft.index, narration: text },
+      `장면 ${narrationDraft.index} 나레이션을 바꿨어요.`,
+      () => setNarrationDraft(null),
+    );
+  };
 
   const handleRetry = () =>
     restart.mutate(undefined, {
@@ -211,83 +295,191 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
           )}
 
           <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
-            <section className={CARD}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-4">
-                  <h2 className="text-xl font-bold text-ink">스토리보드</h2>
-                  {building && scenes.length > 0 && (
-                    <span className="text-xs text-ink-secondary">
-                      {doneCount}/{scenes.length} 완성
-                    </span>
+            {/* 왼쪽: 스토리보드 카드 + (있으면) 카드 밖 아래에 영상 동작 */}
+            <div className="flex flex-col gap-3">
+              <section className={CARD}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-4">
+                    <h2 className="text-xl font-bold text-ink">스토리보드</h2>
+                    {building && scenes.length > 0 && (
+                      <span className="text-xs text-ink-secondary">
+                        {doneCount}/{scenes.length} 완성
+                      </span>
+                    )}
+                  </div>
+                  <Pager
+                    page={sceneIndex}
+                    total={scenes.length}
+                    onChange={changeScene}
+                    label="스토리보드 장면"
+                  />
+                </div>
+                <div className="mt-4">
+                  {isError ? (
+                    <div className="flex aspect-video items-center justify-center rounded-control bg-canvas/70 text-sm text-danger">
+                      스토리보드를 불러오지 못했습니다.
+                    </div>
+                  ) : (
+                    <StoryboardView
+                      storyboard={storyboard}
+                      sceneIndex={sceneIndex}
+                      retrying={restart.isPending}
+                      onRetry={handleRetry}
+                      onRegenerateScene={handleRegenerateScene}
+                      regenerateDisabled={sceneBusy || revise.isPending}
+                      narrationEditable={!sceneBusy && !revise.isPending}
+                      narrationDraft={editingNarration}
+                      narrationMaxLength={REVISION_PROMPT_MAX_LENGTH}
+                      narrationSaving={revise.isPending}
+                      narrationError={narrationError}
+                      onNarrationEdit={() => {
+                        setNarrationError(undefined);
+                        setNarrationDraft({
+                          index: sceneIndex,
+                          text: scene?.description ?? "",
+                        });
+                      }}
+                      onNarrationChange={(text) => {
+                        setNarrationDraft({ index: sceneIndex, text });
+                        if (narrationError) setNarrationError(undefined);
+                      }}
+                      onNarrationCancel={() => {
+                        setNarrationDraft(null);
+                        setNarrationError(undefined);
+                      }}
+                      onNarrationSave={handleSaveNarration}
+                    />
                   )}
                 </div>
-                <Pager
-                  page={sceneIndex}
-                  total={scenes.length}
-                  onChange={changeScene}
-                  label="스토리보드 장면"
-                />
-              </div>
-              <div className="mt-4">
-                {isError ? (
-                  <div className="flex aspect-video items-center justify-center rounded-control bg-canvas/70 text-sm text-danger">
-                    스토리보드를 불러오지 못했습니다.
-                  </div>
-                ) : (
-                  <StoryboardView
-                    storyboard={storyboard}
-                    sceneIndex={sceneIndex}
-                    retrying={restart.isPending}
-                    onRetry={handleRetry}
-                    onRegenerateScene={handleRegenerateScene}
-                    regenerateDisabled={sceneBusy || revise.isPending}
-                  />
-                )}
-              </div>
-            </section>
+              </section>
+              {/* 동작 수정은 이미지가 그대로라 눈에 안 보이므로, 지금 반영된 동작을 따로 보여준다
+                (보고서 화면의 "AI가 참고한 문장"과 같은 인용 모양) */}
+              {scene?.motionInstruction && (
+                <div className="rounded-lg border-l-3 border-primary bg-white px-4 py-3 text-[13px] leading-relaxed">
+                  <p className="flex gap-1 text-xs font-bold text-ink-secondary">
+                    장면 {sceneIndex} ·
+                    <span className="text-primary">영상 동작</span>
+                  </p>
+                  <p className="mt-1 text-ink">{scene.motionInstruction}</p>
+                </div>
+              )}
+            </div>
 
             {/* lg:h-0 + min-h-full: 오른쪽 카드는 줄 높이에 영향을 주지 않고 왼쪽 스토리보드 카드 높이에 맞춘다 */}
             <section className={`${CARD} lg:h-0 lg:min-h-full`}>
-              <h2 className="pt-2 text-lg font-bold text-ink">
-                수정 프롬프트
+              <h2 className="pt-1 text-lg font-bold text-ink">
+                장면 수정
                 {scene && (
                   <span className="text-primary"> · 장면 {sceneIndex}</span>
                 )}
               </h2>
-              <Textarea
-                className="mt-4"
-                rows={10}
-                aria-label={`장면 ${sceneIndex} 수정 프롬프트`}
-                placeholder={
-                  "이 장면에서 수정하고 싶은 내용을 입력해 주세요.\n예시) 기관사가 무전기를 들고 있는 모습으로 바꿔 줘."
-                }
-                value={prompt}
-                maxLength={REVISION_PROMPT_MAX_LENGTH}
-                error={promptError}
-                disabled={sceneBusy}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setPrompts((prev) => ({ ...prev, [sceneIndex]: value }));
-                  if (promptError) setPromptError(undefined);
-                }}
-              />
+
+              <div
+                role="tablist"
+                aria-label="수정할 항목"
+                className="relative mt-4 flex border-b border-canvas"
+              >
+                {REVISION_TABS.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === item.key}
+                    onClick={() => {
+                      setTab(item.key);
+                      setInputError(undefined);
+                    }}
+                    // 탭 두 개가 줄을 반씩 나눠 쓴다
+                    className={cn(
+                      "flex-1 cursor-pointer pb-3 -mt-1 text-center text-[16px] font-bold transition-colors",
+                      tab === item.key
+                        ? "text-primary"
+                        : "text-ink-disabled hover:text-primary",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                {/* 선택 표시 선: 하나만 두고 선택된 탭 쪽으로 미끄러지듯 옮긴다 (살짝 튕기는 곡선) */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-[-1px] left-0 h-0.5 bg-primary transition-transform duration-300 ease-[cubic-bezier(0.34,1.3,0.64,1)]"
+                  style={{
+                    width: `${100 / REVISION_TABS.length}%`,
+                    transform: `translateX(${REVISION_TABS.findIndex((item) => item.key === tab) * 100}%)`,
+                  }}
+                />
+              </div>
+
+              {tab === "image" ? (
+                <Textarea
+                  key="image"
+                  className="mt-4"
+                  rows={8}
+                  aria-label={`장면 ${sceneIndex} 이미지 수정 요청`}
+                  placeholder={
+                    "이 장면 이미지에서 바꾸고 싶은 점을 입력해 주세요.\n예시) 기관사가 무전기를 들고 있는 모습으로 바꿔 줘."
+                  }
+                  value={imagePrompt}
+                  maxLength={REVISION_PROMPT_MAX_LENGTH}
+                  error={inputError}
+                  disabled={sceneBusy}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setImagePrompts((prev) => ({
+                      ...prev,
+                      [sceneIndex]: value,
+                    }));
+                    if (inputError) setInputError(undefined);
+                  }}
+                />
+              ) : (
+                <Textarea
+                  key="motion"
+                  className="mt-4"
+                  rows={8}
+                  aria-label={`장면 ${sceneIndex} 영상 동작`}
+                  placeholder={
+                    "영상에서 인물이나 카메라가 어떻게 움직일지 입력해 주세요.\n예시) 기관사가 천천히 고개를 돌려 승강장을 확인한다."
+                  }
+                  value={motionPrompt}
+                  maxLength={REVISION_PROMPT_MAX_LENGTH}
+                  error={inputError}
+                  disabled={sceneBusy}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setMotionDrafts((prev) => ({
+                      ...prev,
+                      [sceneIndex]: value,
+                    }));
+                    if (inputError) setInputError(undefined);
+                  }}
+                />
+              )}
+
               {/* 안내 문구 + 버튼은 카드 아래에 붙인다 (입력창 에러 문구와 겹치지 않게) */}
               <div className="mt-auto flex flex-col gap-2 pt-4">
                 <Button
                   className="self-end px-6"
                   disabled={sceneBusy || revise.isPending}
-                  onClick={handleRevise}
+                  onClick={
+                    tab === "image" ? handleReviseImage : handleReviseMotion
+                  }
                 >
                   {revise.isPending
                     ? "요청 중..."
-                    : `장면 ${sceneIndex} 수정하기`}
+                    : tab === "image"
+                      ? "이미지 수정하기"
+                      : "동작 반영하기"}
                 </Button>
-                <p className="ml-auto text-[11px] text-ink-secondary">
+                <p className="ml-auto text-right text-[11px] text-ink-secondary">
                   {generating
                     ? "ⓘ 영상을 만드는 동안에는 장면을 수정할 수 없어요."
                     : sceneBusy
-                      ? "ⓘ 장면을 만드는 동안에는 입력할 수 없어요."
-                      : `ⓘ 여기서 수정하면 이 장면(${sceneIndex}번)만 다시 만들어요. 다른 장면은 그대로 유지돼요.`}
+                      ? "ⓘ 장면을 만드는 동안에는 수정할 수 없어요."
+                      : tab === "image"
+                        ? `ⓘ 이 장면(${sceneIndex}번) 이미지만 다시 그려요. 다른 장면은 그대로예요.`
+                        : "ⓘ 입력하지 않으면 AI가 장면에 맞게 동작을 정해요."}
                 </p>
               </div>
             </section>
@@ -345,7 +537,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
       <ConfirmDialog
         open={leaveGuard.reason === "dirty"}
         title="보내지 않은 수정 내용이 있습니다"
-        description="지금 나가면 입력한 수정 프롬프트가 사라져요. 그래도 나가시겠어요?"
+        description="지금 나가면 입력한 수정 내용이 사라져요. 그래도 나가시겠어요?"
         cancelLabel="계속 작성"
         confirmLabel="나가기"
         danger
