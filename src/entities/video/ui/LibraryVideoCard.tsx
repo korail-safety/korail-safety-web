@@ -1,4 +1,8 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
+
+import { cn, stripUrlQuery } from "@/shared/lib";
 
 import { formatShortDate, type LibraryVideo } from "../api/library";
 
@@ -29,12 +33,10 @@ export function LibraryVideoCard({
         >
           <div className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-control bg-canvas">
             {video.thumbnailUrl ? (
-              // 썸네일 크기를 모르므로 img 사용
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              // 서명(? 뒤)만 바뀐 같은 파일이면 다시 그리지 않게 경로로 key를 잡는다
+              <Thumbnail
+                key={stripUrlQuery(video.thumbnailUrl)}
                 src={video.thumbnailUrl}
-                alt=""
-                className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
               />
             ) : (
               <span className="text-sm text-ink-tertiary">영상 썸네일</span>
@@ -61,5 +63,38 @@ export function LibraryVideoCard({
         </button>
       </div>
     </article>
+  );
+}
+
+/** 썸네일 이미지. 받는 동안은 반짝이는 자리 표시를 보여주고, 다 받으면 부드럽게 나타난다 */
+function Thumbnail({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <span className="relative block size-full">
+      {!loaded && (
+        <span aria-hidden="true" className="absolute inset-0 overflow-hidden">
+          <span className="absolute inset-y-0 left-0 w-2/5 animate-shimmer bg-linear-to-r from-transparent via-white/60 to-transparent" />
+        </span>
+      )}
+      {/* S3 임시 주소라 next/image 대신 img. 화면 아래 카드는 보일 때 받는다 */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        // 캐시에 있어 이벤트 연결 전에 이미 다 받은 경우도 처리
+        ref={(image) => {
+          if (image?.complete && image.naturalWidth > 0) setLoaded(true);
+        }}
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={cn(
+          "size-full object-cover transition-[opacity,scale] duration-300 group-hover:scale-[1.02]",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </span>
   );
 }
