@@ -47,7 +47,7 @@ const REVISION_TABS: { key: RevisionTab; label: string }[] = [
 ];
 
 const CARD =
-  "flex flex-col rounded-card bg-white p-5 sm:px-6 sm:px-[26px] sm:pb-[26px]";
+  "flex flex-col rounded-card bg-white p-5 px-6 sm:px-[26px] sm:pb-[22px]";
 
 export function VideoStoryboardPage({ videoId }: { videoId: string }) {
   const router = useRouter();
