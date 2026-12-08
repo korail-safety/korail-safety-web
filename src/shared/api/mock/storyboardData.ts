@@ -47,12 +47,13 @@ interface StoryboardState {
 const states = new Map<string, StoryboardState>();
 
 function sceneImage(index: number, revision: number) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" font-family="sans-serif">
-<rect width="960" height="540" fill="#e8eef6"/>
-<rect x="40" y="40" width="880" height="400" rx="16" fill="#ffffff" stroke="#c9d3df"/>
-<text x="480" y="230" font-size="34" font-weight="700" fill="#17365d" text-anchor="middle">장면 ${index}</text>
-<text x="480" y="280" font-size="20" fill="#687688" text-anchor="middle">스토리보드 이미지 (예시)</text>
-<text x="920" y="500" font-size="18" fill="#687688" text-anchor="end">버전 ${revision}</text></svg>`;
+  // 실제 장면 이미지처럼 세로(9:16)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="540" height="960" viewBox="0 0 540 960" font-family="sans-serif">
+<rect width="540" height="960" fill="#e8eef6"/>
+<rect x="30" y="30" width="480" height="820" rx="16" fill="#ffffff" stroke="#c9d3df"/>
+<text x="270" y="430" font-size="34" font-weight="700" fill="#17365d" text-anchor="middle">장면 ${index}</text>
+<text x="270" y="475" font-size="20" fill="#687688" text-anchor="middle">스토리보드 이미지 (예시)</text>
+<text x="510" y="910" font-size="18" fill="#687688" text-anchor="end">버전 ${revision}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 

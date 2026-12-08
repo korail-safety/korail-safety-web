@@ -171,6 +171,8 @@ async function simulateUpload(config: InternalAxiosRequestConfig, file: File) {
 }
 
 let mockId = 0;
+/** 저장(인트로 합치기) 상태 확인 횟수. 영상 id → 조회한 횟수 */
+const mockSavePolls = new Map<string, number>();
 
 let mockTypeSeq = 3;
 const mockAccidentTypes = [
@@ -552,7 +554,22 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       accidentTypeId: type.id,
       durationSec: 102,
     });
-    return ok(config, null);
+    // 실제 서버처럼 바로 응답하고, 인트로 합치기 진행 상태는 GET으로 확인하게 한다
+    mockSavePolls.set(savedId, 0);
+    return ok(config, { status: "PROCESSING" });
+  }
+  if (method === "GET" && /^\/videos\/[^/]+\/save$/.test(url)) {
+    const savedId = url.split("/")[2];
+    const polls = mockSavePolls.get(savedId);
+    if (polls === undefined) return fail(config, 404, "JOB_NOT_FOUND");
+    mockSavePolls.set(savedId, polls + 1);
+    // 두 번은 진행 중, 세 번째에 완료 (약 6~9초)
+    return ok(config, {
+      status: polls < 2 ? "IN_PROGRESS" : "COMPLETED",
+      step: null,
+      progress: null,
+      errorCode: null,
+    });
   }
 
   // 라이브러리

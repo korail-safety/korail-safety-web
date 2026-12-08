@@ -31,6 +31,7 @@ import {
 import { AppTopBar } from "@/widgets/app-top-bar";
 import { LeaveWorkDialog } from "@/widgets/leave-work-dialog";
 
+import { SceneNarration } from "./SceneNarration";
 import { StoryboardView } from "./StoryboardView";
 
 interface ToastState {
@@ -46,8 +47,7 @@ const REVISION_TABS: { key: RevisionTab; label: string }[] = [
   { key: "motion", label: "영상 동작" },
 ];
 
-const CARD =
-  "flex flex-col rounded-card bg-white p-5 px-6 sm:px-[26px] sm:pb-[22px]";
+const CARD = "flex flex-col rounded-card bg-white p-6";
 
 export function VideoStoryboardPage({ videoId }: { videoId: string }) {
   const router = useRouter();
@@ -303,29 +303,20 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             />
           )}
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
+          {/* 왼쪽: 세로 장면 이미지에 맞춘 좁은 카드(380px), 오른쪽: 수정 카드가 나머지 */}
+          <div className="mt-6 grid gap-6 lg:grid-cols-[380px_1fr]">
             {/* 왼쪽: 스토리보드 카드 */}
             <div className="flex flex-col gap-3">
               <section className={CARD}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-4">
-                    <h2 className="text-xl font-bold text-ink">스토리보드</h2>
-                    {building && scenes.length > 0 && (
-                      <span className="text-xs text-ink-secondary">
-                        {doneCount}/{scenes.length} 완성
-                      </span>
-                    )}
-                  </div>
-                  <Pager
-                    page={sceneIndex}
-                    total={scenes.length}
-                    onChange={changeScene}
-                    label="스토리보드 장면"
-                  />
-                </div>
-                <div className="mt-4">
+                {/* 만드는 중 진행 개수는 이미지 위 오른쪽 위에 작게 띄운다 (줄을 차지하지 않아 화면이 밀리지 않게) */}
+                <div className="relative">
+                  {building && scenes.length > 0 && (
+                    <span className="absolute top-2.5 right-2 z-10 rounded-full bg-black/30 px-2.5 py-1 text-[10px] font-semibold text-white tabular-nums">
+                      {doneCount}/{scenes.length} 완성
+                    </span>
+                  )}
                   {isError ? (
-                    <div className="flex aspect-video items-center justify-center rounded-control bg-canvas/70 text-sm text-danger">
+                    <div className="mx-auto flex aspect-[9/16] w-full max-w-[340px] items-center justify-center rounded-control bg-canvas/70 px-4 text-center text-sm text-danger">
                       스토리보드를 불러오지 못했습니다.
                     </div>
                   ) : (
@@ -336,41 +327,58 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
                       onRetry={handleRetry}
                       onRegenerateScene={handleRegenerateScene}
                       regenerateDisabled={sceneBusy || revise.isPending}
-                      narrationEditable={!sceneBusy && !revise.isPending}
-                      narrationDraft={editingNarration}
-                      narrationMaxLength={REVISION_PROMPT_MAX_LENGTH}
-                      narrationSaving={revise.isPending}
-                      narrationError={narrationError}
-                      onNarrationEdit={() => {
-                        setNarrationError(undefined);
-                        setNarrationDraft({
-                          index: sceneIndex,
-                          text: scene?.description ?? "",
-                        });
-                      }}
-                      onNarrationChange={(text) => {
-                        setNarrationDraft({ index: sceneIndex, text });
-                        if (narrationError) setNarrationError(undefined);
-                      }}
-                      onNarrationCancel={() => {
-                        setNarrationDraft(null);
-                        setNarrationError(undefined);
-                      }}
-                      onNarrationSave={handleSaveNarration}
                     />
                   )}
                 </div>
+                <Pager
+                  page={sceneIndex}
+                  total={scenes.length}
+                  onChange={changeScene}
+                  label="스토리보드 장면"
+                  fullWidth
+                  className="mt-5 mx-auto max-w-[340px]"
+                />
               </section>
             </div>
 
             {/* lg:h-0 + min-h-full: 오른쪽 카드는 줄 높이에 영향을 주지 않고 왼쪽 스토리보드 카드 높이에 맞춘다 */}
             <section className={`${CARD} lg:h-0 lg:min-h-full`}>
-              <h2 className="pt-1 text-lg font-bold text-ink">
+              <h2 className="text-xl font-bold text-ink">
                 장면 수정
                 {scene && (
                   <span className="text-primary"> · 장면 {sceneIndex}</span>
                 )}
               </h2>
+
+              {/* 나레이션: 탭 위에 두고 연필 아이콘으로 그 자리에서 고친다 */}
+              {scene && (
+                <div className="mt-4">
+                  <SceneNarration
+                    scene={scene}
+                    editable={!sceneBusy && !revise.isPending}
+                    draft={editingNarration}
+                    maxLength={REVISION_PROMPT_MAX_LENGTH}
+                    saving={revise.isPending}
+                    error={narrationError}
+                    onEdit={() => {
+                      setNarrationError(undefined);
+                      setNarrationDraft({
+                        index: sceneIndex,
+                        text: scene.description ?? "",
+                      });
+                    }}
+                    onChange={(text) => {
+                      setNarrationDraft({ index: sceneIndex, text });
+                      if (narrationError) setNarrationError(undefined);
+                    }}
+                    onCancel={() => {
+                      setNarrationDraft(null);
+                      setNarrationError(undefined);
+                    }}
+                    onSave={handleSaveNarration}
+                  />
+                </div>
+              )}
 
               <div
                 role="tablist"

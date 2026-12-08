@@ -61,12 +61,16 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
               </Button>
             </div>
           ) : (
-            <div className="mt-6 grid gap-6 lg:grid-cols-[5fr_3fr]">
-              {/* 영상 영역은 16:9로 고정하고, 오른쪽 저장 카드는 그 높이에 맞춘다 (화면 높이에 늘리지 않음) */}
+            <div className="mt-6 grid gap-6 lg:grid-cols-[320px_1fr]">
+              {/* 영상은 세로(9:16, 쇼츠). 폭 320px로 고정하고, 오른쪽 저장 카드는 그 높이에 맞춘다 */}
               <VideoPlayer
                 src={data?.videoUrl}
                 durationSec={data?.durationSec}
-                className={data ? "aspect-video" : "aspect-video animate-pulse"}
+                className={
+                  data
+                    ? "mx-auto aspect-[9/16] w-full max-w-[320px]"
+                    : "mx-auto aspect-[9/16] w-full max-w-[320px] animate-pulse"
+                }
               />
 
               <section className="flex flex-col rounded-card bg-white p-5 sm:p-[30px]">

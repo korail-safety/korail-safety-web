@@ -11,21 +11,38 @@ interface PagerProps {
   onChange: (page: number) => void;
   /** 화면 읽기 프로그램용 이름. 예: "원문 페이지", "장면" */
   label?: string;
+  /** true면 줄 너비를 꽉 채우고 [이전]·[다음]을 같은 너비로 나눈다 */
+  fullWidth?: boolean;
   className?: string;
 }
 
 /** 이전 · 1/N · 다음 (원문 보기, 스토리보드 장면 넘기기에서 같이 쓴다) */
-export function Pager({ page, total, onChange, label, className }: PagerProps) {
+export function Pager({
+  page,
+  total,
+  onChange,
+  label,
+  fullWidth,
+  className,
+}: PagerProps) {
+  const buttonClass = cn(
+    "h-9 items-center gap-1.5 px-3 text-[13px]",
+    fullWidth && "flex-1 justify-center",
+  );
   return (
     <div
       role="group"
       aria-label={label}
-      className={cn("flex items-center gap-2", className)}
+      className={cn(
+        "flex items-center gap-2",
+        fullWidth && "w-full",
+        className,
+      )}
     >
       <Button
         variant="secondary"
         size="sm"
-        className="h-9 items-center gap-1.5 px-3 text-[13px]"
+        className={buttonClass}
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
       >
@@ -38,7 +55,7 @@ export function Pager({ page, total, onChange, label, className }: PagerProps) {
       <Button
         variant="secondary"
         size="sm"
-        className="h-9 items-center gap-1.5 px-3 text-[13px]"
+        className={buttonClass}
         disabled={page >= total}
         onClick={() => onChange(page + 1)}
       >
