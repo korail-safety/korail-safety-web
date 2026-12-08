@@ -71,13 +71,14 @@ export function LibraryVideoPage({ videoId }: { videoId: string }) {
                 </div>
               )}
 
+              {/* 영상은 세로(9:16, 쇼츠). 가운데에 두고, 화면 높이 안에 들어오게 폭을 줄인다 (최대 360px) */}
               <VideoPlayer
                 src={data?.videoUrl}
                 durationSec={data?.durationSec}
                 className={
                   data
-                    ? "mt-6 aspect-video lg:aspect-auto lg:min-h-[360px] lg:flex-1"
-                    : "mt-6 aspect-video animate-pulse lg:aspect-auto lg:min-h-[360px] lg:flex-1"
+                    ? "mx-auto mt-6 aspect-[9/16] w-full max-w-[min(360px,calc((100dvh-300px)*9/16))]"
+                    : "mx-auto mt-6 aspect-[9/16] w-full max-w-[min(360px,calc((100dvh-300px)*9/16))] animate-pulse"
                 }
               />
 

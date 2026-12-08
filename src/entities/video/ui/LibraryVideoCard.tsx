@@ -66,18 +66,34 @@ export function LibraryVideoCard({
   );
 }
 
-/** 썸네일 이미지. 받는 동안은 반짝이는 자리 표시를 보여주고, 다 받으면 부드럽게 나타난다 */
+/**
+ * 썸네일 이미지. 카드는 가로(16:9)인데 영상은 세로(9:16)라,
+ * 가운데에 썸네일 전체를 보여주고 양옆은 같은 이미지를 흐리게 깔아 채운다 (쇼츠 썸네일 방식).
+ * 받는 동안은 반짝이는 자리 표시를 보여주고, 다 받으면 부드럽게 나타난다
+ */
 function Thumbnail({ src }: { src: string }) {
   const [loaded, setLoaded] = useState(false);
 
   return (
-    <span className="relative block size-full">
+    <span className="relative block size-full overflow-hidden">
       {!loaded && (
         <span aria-hidden="true" className="absolute inset-0 overflow-hidden">
           <span className="absolute inset-y-0 left-0 w-2/5 animate-shimmer bg-linear-to-r from-transparent via-white/60 to-transparent" />
         </span>
       )}
       {/* S3 임시 주소라 next/image 대신 img. 화면 아래 카드는 보일 때 받는다 */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        className={cn(
+          "absolute inset-0 size-full scale-110 object-cover blur-lg transition-opacity duration-300",
+          loaded ? "opacity-60" : "opacity-0",
+        )}
+      />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
@@ -91,7 +107,7 @@ function Thumbnail({ src }: { src: string }) {
         onLoad={() => setLoaded(true)}
         onError={() => setLoaded(true)}
         className={cn(
-          "size-full object-cover transition-[opacity,scale] duration-300 group-hover:scale-[1.02]",
+          "relative mx-auto h-full w-auto object-contain transition-[opacity,scale] duration-300 group-hover:scale-[1.02]",
           loaded ? "opacity-100" : "opacity-0",
         )}
       />

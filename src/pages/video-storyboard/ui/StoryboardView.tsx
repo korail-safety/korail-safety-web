@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 
 import type { StoryboardResponse } from "@/entities/video";
 import { cn, stripUrlQuery } from "@/shared/lib";
-import { Button, PencilIcon, Textarea } from "@/shared/ui";
+import { Button } from "@/shared/ui";
 
 interface StoryboardViewProps {
   storyboard?: StoryboardResponse;
@@ -15,25 +15,13 @@ interface StoryboardViewProps {
   onRegenerateScene: () => void;
   /** 장면 다시 만들기를 누를 수 없을 때 (요청 중, 영상 생성 중 등) */
   regenerateDisabled?: boolean;
-  /** 나레이션 [수정]을 보여줄지 (장면을 만드는 중·영상 생성 중이면 false) */
-  narrationEditable?: boolean;
-  /** 고치는 중인 나레이션. null이면 보기 모드 */
-  narrationDraft: string | null;
-  narrationMaxLength: number;
-  narrationSaving?: boolean;
-  narrationError?: string;
-  onNarrationEdit: () => void;
-  onNarrationChange: (text: string) => void;
-  onNarrationCancel: () => void;
-  onNarrationSave: () => void;
 }
 
-// 장면 설명은 3줄 높이로 고정 (장면마다 설명 길이가 달라도 카드 높이가 바뀌지 않게, 넘치면 안에서 스크롤)
-const CAPTION =
-  "h-[calc(3*1.625em)] overflow-y-auto text-[14px] leading-relaxed text-ink";
+// 장면 이미지는 세로(9:16, 쇼츠). 카드 폭에 맞춘다 (나레이션은 오른쪽 수정 카드 맨 위)
+const ROW = "flex flex-col gap-3";
 
 const FRAME =
-  "flex aspect-video w-full items-center justify-center overflow-hidden rounded-control bg-canvas/70";
+  "mx-auto flex aspect-[9/16] w-full max-w-[340px] shrink-0 items-center justify-center overflow-hidden rounded-control bg-canvas/70";
 
 function Spinner({ label }: { label: string }) {
   return (
@@ -44,14 +32,9 @@ function Spinner({ label }: { label: string }) {
   );
 }
 
-/** 이미지 + 설명 자리 (상태와 상관없이 높이를 같게) */
+/** 이미지 + 설명 자리 (상태와 상관없이 배치를 같게) */
 function Layout({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-3">
-      {children}
-      <div className={CAPTION} aria-hidden />
-    </div>
-  );
+  return <div className={ROW}>{children}</div>;
 }
 
 /** 스토리보드 장면 1개 (이미지 + 설명). 장면 구성 중·실패도 여기서 보여준다 */
@@ -62,15 +45,6 @@ export function StoryboardView({
   onRetry,
   onRegenerateScene,
   regenerateDisabled,
-  narrationEditable,
-  narrationDraft,
-  narrationMaxLength,
-  narrationSaving,
-  narrationError,
-  onNarrationEdit,
-  onNarrationChange,
-  onNarrationCancel,
-  onNarrationSave,
 }: StoryboardViewProps) {
   const scenes = storyboard?.scenes ?? [];
   const scene = scenes.find((item) => item.index === sceneIndex);
@@ -133,7 +107,7 @@ export function StoryboardView({
   const building = scene.status === "IN_PROGRESS";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={ROW}>
       <div className={cn(FRAME, "relative")}>
         {scene.imageUrl && (
           // 서버가 주는 S3 임시 주소라 next/image 대신 img 사용
@@ -155,7 +129,7 @@ export function StoryboardView({
             <Spinner label={`장면 ${scene.index}을 만들고 있어요...`} />
           </div>
         ) : scene.status === "FAILED" ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-canvas/80 px-6 text-center">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-canvas/80 px-4 text-center">
             <span className="text-2xl font-bold text-danger">!</span>
             <p className="text-[15px] font-bold text-danger">
               이 장면을 만들지 못했습니다.
@@ -175,65 +149,6 @@ export function StoryboardView({
           </div>
         ) : null}
       </div>
-
-      {narrationDraft !== null ? (
-        // 나레이션 고치기: 이 자리만 입력창으로 바뀐다 (고치는 동안만 카드가 조금 길어짐)
-        <div className="flex flex-col gap-2">
-          <Textarea
-            rows={3}
-            autoFocus
-            aria-label={`장면 ${scene.index} 나레이션`}
-            value={narrationDraft}
-            maxLength={narrationMaxLength}
-            counterPosition="inside"
-            error={narrationError}
-            disabled={narrationSaving}
-            onChange={(event) => onNarrationChange(event.target.value)}
-          />
-          <div className="flex justify-end -mt-5 gap-2">
-            <Button
-              size="xs"
-              variant="secondary"
-              disabled={narrationSaving}
-              onClick={onNarrationCancel}
-            >
-              취소
-            </Button>
-            <Button
-              size="xs"
-              disabled={narrationSaving}
-              onClick={onNarrationSave}
-            >
-              {narrationSaving ? "저장 중..." : "저장"}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className={CAPTION}>
-          <span className="font-bold">장면 {scene.index}</span>
-          {scene.durationSec !== null && (
-            <span className="text-ink-secondary">
-              {" "}
-              · 예상 {scene.durationSec}초
-            </span>
-          )}
-          {scene.description && (
-            <span className="text-ink-secondary"> — {scene.description}</span>
-          )}
-          {/* 나레이션 문장 바로 뒤에 붙는 수정 버튼 (연필 아이콘) */}
-          {narrationEditable && (
-            <button
-              type="button"
-              onClick={onNarrationEdit}
-              aria-label="나레이션 수정"
-              title="나레이션 수정"
-              className="ml-1.5 inline-flex cursor-pointer items-center align-middle text-ink-secondary hover:text-primary focus-visible:text-primary"
-            >
-              <PencilIcon width={13} height={13} />
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
