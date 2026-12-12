@@ -12,6 +12,8 @@ import {
   VIDEO_CREATION_STEPS,
 } from "@/entities/video";
 import {
+  estimateNarrationSeconds,
+  NARRATION_MAX_SECONDS,
   REVISION_PROMPT_MAX_LENGTH,
   type SceneRevision,
   useReviseStoryboard,
@@ -211,6 +213,8 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
       setNarrationError("나레이션을 입력해 주세요.");
       return;
     }
+    // 화면에서 저장 버튼을 막지만, 혹시 넘어와도 보내지 않는다
+    if (estimateNarrationSeconds(text) > NARRATION_MAX_SECONDS) return;
     // 바뀐 게 없으면 요청 없이 닫는다
     if (text === (scene.description ?? "")) {
       setNarrationDraft(null);
@@ -428,6 +432,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
                   key="image"
                   className="mt-4"
                   rows={8}
+                  grow
                   aria-label={`장면 ${sceneIndex} 이미지 수정 요청`}
                   placeholder={
                     "이 장면 이미지에서 바꾸고 싶은 점을 입력해 주세요.\n예시) 기관사가 무전기를 들고 있는 모습으로 바꿔 줘."
@@ -450,6 +455,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
                   key="motion"
                   className="mt-4"
                   rows={8}
+                  grow
                   aria-label={`장면 ${sceneIndex} 영상 동작`}
                   placeholder={
                     "영상에서 인물이나 카메라가 어떻게 움직일지 입력해 주세요.\n예시) 기관사가 천천히 고개를 돌려 승강장을 확인한다."
