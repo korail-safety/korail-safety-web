@@ -10,7 +10,15 @@ export interface VideoResultResponse {
     index: number;
     videoUrl: string;
     description: string;
-    narration: { text: string; audioUrl: string }[];
+    durationSec?: number | null;
+    sectionHeading?: string | null;
+    narration: {
+      text: string;
+      audioUrl: string;
+      start: number;
+      seconds: number;
+      heading?: string | null;
+    }[];
   }[];
   saveStatus?: "IN_PROGRESS" | "COMPLETED" | "FAILED" | null;
   saveErrorCode?: string | null;

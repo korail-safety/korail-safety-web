@@ -86,11 +86,11 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
       <div className="flex flex-1 flex-col lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable]">
         <main className="mx-auto flex w-full max-w-[1280px] 2xl:max-w-[1600px] flex-1 flex-col px-5 pt-6 pb-8 sm:px-8 lg:px-[35px] lg:pt-[33px]">
           <h1 className="text-2xl font-bold text-ink sm:text-[28px]">
-            {preview ? "장면 미리보기" : "영상 확인"}
+            {preview ? "영상 미리보기" : "영상 확인"}
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
             {preview
-              ? "장면을 확인한 뒤 제목을 입력해 주세요. 저장하면 인트로와 본편을 한 번에 만듭니다."
+              ? "본편을 시청한 뒤 제목을 입력해 주세요. 저장하면 인트로와 본편을 한 번에 만듭니다."
               : data?.requiresIntroGeneration
                 ? "기존 장면을 확인하고 인트로를 완성해 주세요."
                 : "완성본을 확인한 뒤 파일명과 사고 유형을 정해 저장해 주세요."}
@@ -107,7 +107,8 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
             </div>
           ) : (
             <div className="mt-6 grid gap-6 lg:grid-cols-[320px_1fr]">
-              {data?.scenes?.length ? (
+              {data?.scenes?.some((scene) => scene.videoUrl) &&
+              !data.videoUrl ? (
                 <ScenePreview
                   key={data.previewGenerationId}
                   scenes={data.scenes}
