@@ -28,7 +28,7 @@ interface JobProgressCardProps {
   currentStep?: string | null;
   estimatedMinutes?: number | null;
   /** 서버가 주는 진행률(0~100). 없으면(null 포함) 단계 위치로 계산한다 */
-  progress?: number | null;
+  progress?: number | "indeterminate" | null;
   /** 작업 완료 (다음 화면으로 넘어가기 직전) */
   completed?: boolean;
 }
@@ -75,9 +75,7 @@ export function JobProgressCard({
   // 서버 진행률이 있으면 그 값, 없으면 지난 단계 + 지금 단계의 절반만큼 채운다
   const progress = completed
     ? 100
-    : serverProgress != null
-      ? Math.min(Math.max(serverProgress, 0), 100)
-      : ((currentIndex + 0.5) / total) * 100;
+    : (serverProgress ?? ((currentIndex + 0.5) / total) * 100);
 
   return (
     <section

@@ -12,7 +12,8 @@ import {
   VIDEO_CREATION_STEPS,
 } from "@/entities/video";
 import { ScenePreview } from "./ScenePreview";
-import { SaveVideoForm } from "@/features/save-video";
+import { SaveProgressScreen } from "./SaveProgressScreen";
+import { SaveVideoForm, useSaveVideo } from "@/features/save-video";
 import { getApiErrorCode } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
 import { useUnsavedChangesGuard } from "@/shared/lib";
@@ -32,8 +33,9 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
     if (notReady) router.replace(ROUTES.videoGeneration(videoId));
   }, [notReady, router, videoId]);
 
-  const [submitting, setSubmitting] = useState(false);
-  const saving = submitting || data?.saveStatus === "IN_PROGRESS";
+  const save = useSaveVideo(videoId);
+  const accepted = data?.saveStatus === "IN_PROGRESS";
+  const saving = save.isPending || accepted;
   const saved = data?.saveStatus === "COMPLETED";
   const preview = !!data?.scenes?.length;
   const queryClient = useQueryClient();
@@ -46,15 +48,41 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
   const [errorToastId, setErrorToastId] = useState<number | null>(null);
   // 라이브러리에 저장하기 전에 나가면 임시저장할지 묻는다 (저장 전 영상은 아직 임시저장 목록에 있다)
   const leaveGuard = useUnsavedChangesGuard(false, {
-    confirmLeave: !!data && !saved,
+    confirmLeave: !!data && !saving && !saved,
   });
+
+  const topBar = (
+    <AppTopBar
+      items={VIDEO_CREATION_STEPS}
+      currentIndex={VIDEO_CREATION_STEP.generate}
+    />
+  );
+  if (saving && !saved) {
+    return (
+      <>
+        {topBar}
+        <SaveProgressScreen
+          accepted={accepted}
+          preview={preview}
+          reconnecting={isError}
+        />
+      </>
+    );
+  }
+  if (!data && (!isError || notReady)) {
+    return (
+      <>
+        {topBar}
+        <main className="flex flex-1 items-center justify-center text-ink-secondary">
+          <p role="status">영상 상태를 확인하고 있어요.</p>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
-      <AppTopBar
-        items={VIDEO_CREATION_STEPS}
-        currentIndex={VIDEO_CREATION_STEP.generate}
-      />
+      {topBar}
       <div className="flex flex-1 flex-col lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable]">
         <main className="mx-auto flex w-full max-w-[1280px] 2xl:max-w-[1600px] flex-1 flex-col px-5 pt-6 pb-8 sm:px-8 lg:px-[35px] lg:pt-[33px]">
           <h1 className="text-2xl font-bold text-ink sm:text-[28px]">
@@ -103,12 +131,6 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
                       준비한 뒤 이 화면에서 제목을 입력해 주세요.
                     </p>
                   )}
-                  {saving && (
-                    <p role="status">
-                      인트로와 본편을 합치는 중입니다. 완료되면 라이브러리에
-                      저장됩니다.
-                    </p>
-                  )}
                   {data?.saveStatus === "FAILED" && (
                     <p role="alert" className="mb-3 text-danger">
                       {data.saveErrorCode === "E-306"
@@ -117,22 +139,35 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
                     </p>
                   )}
                   {data && !data.requiresIntroGeneration && !saved && (
-                    <fieldset disabled={saving}>
-                      <SaveVideoForm
-                        formId={FORM_ID}
-                        videoId={videoId}
-                        defaultFileName={data.suggestedFileName ?? ""}
-                        previewGenerationId={
-                          data.previewGenerationId ?? undefined
-                        }
-                        defaultAccidentType={data.accidentTypeName ?? ""}
-                        onError={() => {
-                          setErrorToastId(Date.now());
-                          void refetch();
-                        }}
-                        onPendingChange={setSubmitting}
-                      />
-                    </fieldset>
+                    <SaveVideoForm
+                      formId={FORM_ID}
+                      defaultFileName={
+                        save.variables?.fileName ?? data.suggestedFileName ?? ""
+                      }
+                      previewGenerationId={
+                        data.previewGenerationId ?? undefined
+                      }
+                      defaultAccidentType={
+                        save.variables?.accidentTypeName ??
+                        data.accidentTypeName ??
+                        ""
+                      }
+                      onSave={(values) => {
+                        save.mutate(
+                          {
+                            ...values,
+                            previewGenerationId:
+                              data.previewGenerationId ?? undefined,
+                          },
+                          {
+                            onError: () => {
+                              setErrorToastId(Date.now());
+                              void refetch();
+                            },
+                          },
+                        );
+                      }}
+                    />
                   )}
                 </div>
               </section>
@@ -144,7 +179,6 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
                 다시 생성하면 고친 장면만 새로 만들고 나머지 장면 영상은 재사용된다 */}
             <Button
               variant="secondary"
-              disabled={saving}
               onClick={() => router.push(ROUTES.videoStoryboard(videoId))}
             >
               스토리보드 수정
@@ -156,12 +190,8 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
                 장면 준비하기
               </Button>
             ) : (
-              <Button type="submit" form={FORM_ID} disabled={!data || saving}>
-                {saving
-                  ? "저장 중..."
-                  : preview
-                    ? "제목 확정하고 저장"
-                    : "라이브러리에 저장"}
+              <Button type="submit" form={FORM_ID} disabled={!data || saved}>
+                {preview ? "제목 확정하고 저장" : "라이브러리에 저장"}
               </Button>
             )}
           </div>
