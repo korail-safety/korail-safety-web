@@ -23,6 +23,7 @@ export interface StoryboardScene {
 }
 
 export interface StoryboardResponse {
+  suggestedTitle?: string | null;
   /**
    * 전체 상태. 장면을 구성하는 중이거나 어느 장면이든 만드는 중이면 IN_PROGRESS,
    * 장면 구성 자체가 실패했거나 실패한 장면이 있으면 FAILED

@@ -1,10 +1,12 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { isAxiosError } from "axios";
 
 import {
+  generationQueryKey,
   useGenerationStatus,
   useStartStoryboard,
   useStoryboard,
@@ -25,6 +27,7 @@ import {
   Alert,
   Button,
   ConfirmDialog,
+  InputDialog,
   Pager,
   Textarea,
   Toast,
@@ -56,6 +59,8 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
   const restart = useStartStoryboard(videoId);
   const revise = useReviseStoryboard(videoId);
   const saveDraft = useSaveVideoDraft(videoId);
+  const queryClient = useQueryClient();
+  const [confirmTitle, setConfirmTitle] = useState(false);
   const startGeneration = useStartGeneration(videoId);
 
   const scenes = storyboard?.scenes ?? [];
@@ -228,10 +233,17 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
       onError: () => showToast("error", "스토리보드를 다시 만들지 못했습니다."),
     });
 
-  const handleNext = () =>
-    startGeneration.mutate(undefined, {
-      onSuccess: () => router.push(ROUTES.videoGeneration(videoId)),
+  const handleNext = (introTitle: string) =>
+    startGeneration.mutate(introTitle, {
+      onSuccess: () => {
+        queryClient.setQueryData(generationQueryKey(videoId), {
+          status: "IN_PROGRESS", step: "GENERATE_SCENES", introTitle,
+        });
+        queryClient.removeQueries({ queryKey: ["videos", videoId, "result"] });
+        router.push(ROUTES.videoGeneration(videoId));
+      },
       onError: (error) => {
+        setConfirmTitle(false);
         // 이미 생성 중이면 진행 화면으로 보낸다
         if (getApiErrorCode(error) === "GENERATION_IN_PROGRESS") {
           router.push(ROUTES.videoGeneration(videoId));
@@ -525,7 +537,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             ) : (
               <Button
                 disabled={!completed || startGeneration.isPending}
-                onClick={() => leaveGuard.guard(handleNext)}
+                onClick={() => leaveGuard.guard(() => setConfirmTitle(true))}
               >
                 {startGeneration.isPending
                   ? "요청 중..."
@@ -537,6 +549,23 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
           </div>
         </main>
       </div>
+
+      {confirmTitle && (
+        <InputDialog
+          open
+          title="인트로에 표시할 제목을 확인해 주세요"
+          label="영상 제목"
+          defaultValue={generation?.introTitle ?? storyboard?.suggestedTitle ?? ""}
+          maxLength={100}
+          pending={startGeneration.isPending}
+          pendingLabel="생성 요청 중..."
+          confirmLabel="이 제목으로 영상 생성"
+          onCancel={() => {
+            if (!startGeneration.isPending) setConfirmTitle(false);
+          }}
+          onConfirm={handleNext}
+        />
+      )}
 
       <LeaveWorkDialog
         open={leaveGuard.reason === "leave"}

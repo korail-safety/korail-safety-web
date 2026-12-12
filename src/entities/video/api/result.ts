@@ -3,10 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient, getApiErrorCode } from "@/shared/api";
 
 export interface VideoResultResponse {
+  requiresIntroGeneration?: boolean;
   /** 완성된 영상 주소 */
   videoUrl?: string;
   durationSec: number;
-  /** 파일명 입력칸에 미리 채울 이름 (분석 때 AI가 추천한 제목). 분석 전이거나 추천 실패면 null */
+  /** 파일명 입력칸의 기본값. 새 영상은 생성 전에 확인한 제목을 쓴다. */
   suggestedFileName?: string | null;
 }
 

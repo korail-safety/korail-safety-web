@@ -171,8 +171,8 @@ async function simulateUpload(config: InternalAxiosRequestConfig, file: File) {
 }
 
 let mockId = 0;
-/** 저장(인트로 합치기) 상태 확인 횟수. 영상 id → 조회한 횟수 */
-const mockSavePolls = new Map<string, number>();
+const introTitles = new Map<string, string>();
+const suggestedTitle = "○○역 열차 접촉 사고 안전교육";
 
 let mockTypeSeq = 3;
 const mockAccidentTypes = [
@@ -455,11 +455,17 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   if (generationMatch) {
     const videoId = generationMatch[1];
     if (method === "POST") {
+      const title = parseBody(config).introTitle?.trim();
+      if (!title || title.length > 100) return fail(config, 400, "INVALID_INPUT");
+      introTitles.set(videoId, title);
       if (generationStartedAt.has(videoId)) retriedGenerationIds.add(videoId);
       generationStartedAt.set(videoId, Date.now());
       return ok(config, null, 202);
     }
-    return ok(config, getGenerationStatus(videoId));
+    if (!generationStartedAt.has(videoId) && !window.location.pathname.endsWith("/generation")) {
+      return fail(config, 404, "JOB_NOT_FOUND");
+    }
+    return ok(config, { ...getGenerationStatus(videoId), introTitle: introTitles.get(videoId) });
   }
 
   // 스토리보드
@@ -472,7 +478,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       }
       return ok(config, null, 202);
     }
-    return ok(config, getMockStoryboard(videoId));
+    return ok(config, { ...getMockStoryboard(videoId), suggestedTitle });
   }
   const revisionMatch = url.match(/^\/videos\/([^/]+)\/storyboard\/revisions$/);
   if (method === "POST" && revisionMatch) {
@@ -497,8 +503,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   // 완성 영상 · 저장
   if (method === "GET" && /^\/videos\/[^/]+\/result$/.test(url)) {
     return ok(config, {
-      durationSec: 102,
-      suggestedFileName: "○○역 열차 접촉 사고 안전교육",
+      durationSec: 30,
+      suggestedFileName: introTitles.get(url.split("/")[2]) ?? suggestedTitle,
     });
   }
   if (method === "POST" && url === "/accident-types") {
@@ -546,30 +552,20 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const savedId = url.split("/")[2];
     const draftIndex = mockDrafts.findIndex((d) => d.id === savedId);
     if (draftIndex >= 0) mockDrafts.splice(draftIndex, 1);
-    mockId += 1;
+    const previous = mockLibraryVideos.findIndex((item) => item.id === savedId);
+    if (previous >= 0) mockLibraryVideos.splice(previous, 1);
     mockLibraryVideos.unshift({
-      id: `lib-saved-${mockId}`,
+      id: savedId,
       title: fileName.trim(),
       updatedAt: new Date().toISOString(),
       accidentTypeId: type.id,
-      durationSec: 102,
+      durationSec: 30,
     });
-    // 실제 서버처럼 바로 응답하고, 인트로 합치기 진행 상태는 GET으로 확인하게 한다
-    mockSavePolls.set(savedId, 0);
-    return ok(config, { status: "PROCESSING" });
+    return ok(config, { status: "COMPLETED" });
   }
   if (method === "GET" && /^\/videos\/[^/]+\/save$/.test(url)) {
-    const savedId = url.split("/")[2];
-    const polls = mockSavePolls.get(savedId);
-    if (polls === undefined) return fail(config, 404, "JOB_NOT_FOUND");
-    mockSavePolls.set(savedId, polls + 1);
-    // 두 번은 진행 중, 세 번째에 완료 (약 6~9초)
-    return ok(config, {
-      status: polls < 2 ? "IN_PROGRESS" : "COMPLETED",
-      step: null,
-      progress: null,
-      errorCode: null,
-    });
+    const exists = mockLibraryVideos.some((item) => item.id === url.split("/")[2]);
+    return exists ? ok(config, { status: "COMPLETED" }) : fail(config, 404, "JOB_NOT_FOUND");
   }
 
   // 라이브러리

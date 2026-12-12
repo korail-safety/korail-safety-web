@@ -3,6 +3,8 @@ import { Button } from "@/shared/ui";
 interface JobErrorCardProps {
   title: string;
   errorCode?: string;
+  description?: string;
+  retryLabel?: string;
   retrying?: boolean;
   onBack: () => void;
   onRetry: () => void;
@@ -12,6 +14,8 @@ interface JobErrorCardProps {
 export function JobErrorCard({
   title,
   errorCode,
+  description = "일시적인 문제일 수 있어요. 다시 시도해 주세요.",
+  retryLabel = "다시 시도하기",
   retrying,
   onBack,
   onRetry,
@@ -31,7 +35,7 @@ export function JobErrorCard({
         {title}
       </h1>
       <p className="mt-3 text-[15px] text-ink-secondary">
-        일시적인 문제일 수 있어요. 다시 시도해 주세요.
+        {description}
         {errorCode && ` (오류 코드 ${errorCode})`}
       </p>
 
@@ -49,7 +53,7 @@ export function JobErrorCard({
           onClick={onRetry}
           disabled={retrying}
         >
-          {retrying ? "다시 시도 중..." : "다시 시도하기"}
+          {retrying ? "다시 시도 중..." : retryLabel}
         </Button>
       </div>
 

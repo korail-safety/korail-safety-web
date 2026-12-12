@@ -11,6 +11,8 @@ export interface InputDialogProps {
   label: string;
   defaultValue?: string;
   placeholder?: string;
+  maxLength?: number;
+  pendingLabel?: string;
   /** 서버 에러 등 바깥에서 넘기는 에러 문구 */
   error?: string;
   pending?: boolean;
@@ -26,6 +28,8 @@ export function InputDialog({
   label,
   defaultValue = "",
   placeholder,
+  maxLength,
+  pendingLabel = "저장 중...",
   error,
   pending,
   confirmLabel = "저장",
@@ -48,6 +52,7 @@ export function InputDialog({
   if (!open) return null;
 
   const submit = () => {
+    if (pending) return;
     if (!value.trim()) {
       setEmptyError(true);
       return;
@@ -82,6 +87,7 @@ export function InputDialog({
           <TextField
             label={label}
             placeholder={placeholder}
+            maxLength={maxLength}
             value={value}
             autoFocus
             error={emptyError ? `${label}을(를) 입력해 주세요.` : error}
@@ -99,7 +105,7 @@ export function InputDialog({
               취소
             </Button>
             <Button type="submit" className="w-full px-4" disabled={pending}>
-              {pending ? "저장 중..." : confirmLabel}
+              {pending ? pendingLabel : confirmLabel}
             </Button>
           </div>
         </form>

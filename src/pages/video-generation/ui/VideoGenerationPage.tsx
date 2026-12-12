@@ -56,7 +56,11 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
         queryKey: generationQueryKey(videoId),
       });
     };
-    retry.mutate(undefined, {
+    if (!data?.introTitle) {
+      router.push(ROUTES.videoStoryboard(videoId));
+      return;
+    }
+    retry.mutate(data.introTitle, {
       onSuccess: showProgress,
       onError: (error) => {
         if (getApiErrorCode(error) === "GENERATION_IN_PROGRESS") showProgress();
@@ -65,6 +69,7 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
   };
 
   // 생성 실패 또는 상태 조회 자체가 실패한 경우
+  const tooLong = data?.errorCode === "E-306";
   const failed = status === "FAILED" || isError;
 
   return (
@@ -76,11 +81,13 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
       <main className="flex flex-1 flex-col items-center px-5 py-10 sm:px-8 lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable] [&>*]:my-auto">
         {failed && !retry.isPending ? (
           <JobErrorCard
-            title="영상을 생성하지 못했습니다."
+            title={tooLong ? "인트로를 포함해 30초를 넘었어요." : "영상을 생성하지 못했습니다."}
+            description={tooLong ? "스토리보드에서 본편 내레이션을 줄여 주세요." : undefined}
+            retryLabel={tooLong ? "내레이션 수정" : undefined}
             errorCode={data?.errorCode ?? undefined}
             retrying={retry.isPending}
             onBack={() => router.push(ROUTES.videoStoryboard(videoId))}
-            onRetry={handleRetry}
+            onRetry={tooLong ? () => router.push(ROUTES.videoStoryboard(videoId)) : handleRetry}
           />
         ) : (
           <JobProgressCard

@@ -9,6 +9,7 @@ import type { GenerationStatus, GenerationStep } from "../model/enums";
  * step·progress는 Make가 보고해 줄 때만 채워진다 (없으면 null 또는 빠짐)
  */
 export interface GenerationStatusResponse {
+  introTitle?: string | null;
   status: GenerationStatus;
   step?: GenerationStep | null;
   estimatedMinutes?: number | null;

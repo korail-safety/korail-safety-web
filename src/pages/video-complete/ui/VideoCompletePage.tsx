@@ -48,7 +48,9 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
             영상이 성공적으로 제작되었습니다.
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            지금 바로 영상을 시청하고 저장할 수 있습니다.
+            {data?.requiresIntroGeneration
+              ? "기존 장면을 확인하고 인트로를 완성해 주세요."
+              : "완성본을 확인한 뒤 파일명과 사고 유형을 정해 저장해 주세요."}
           </p>
 
           {isError && !notReady ? (
@@ -78,7 +80,10 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
                   영상이 준비됐어요
                 </h2>
                 <div className="mt-5">
-                  {data && (
+                  {data?.requiresIntroGeneration && (
+                    <p>이 영상은 본편만 만들어졌어요. 스토리보드에서 인트로 제목을 확인하면 기존 장면을 사용해 완성할 수 있어요.</p>
+                  )}
+                  {data && !data.requiresIntroGeneration && (
                     <SaveVideoForm
                       formId={FORM_ID}
                       videoId={videoId}
@@ -101,11 +106,17 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
               disabled={saving}
               onClick={() => router.push(ROUTES.videoStoryboard(videoId))}
             >
-              이전: 스토리보드 수정
+              스토리보드 수정
             </Button>
-            <Button type="submit" form={FORM_ID} disabled={!data || saving}>
-              {saving ? "저장 중..." : "라이브러리에 저장"}
-            </Button>
+            {data?.requiresIntroGeneration ? (
+              <Button onClick={() => router.push(ROUTES.videoStoryboard(videoId))}>
+                제목 확인하고 영상 생성
+              </Button>
+            ) : (
+              <Button type="submit" form={FORM_ID} disabled={!data || saving}>
+                {saving ? "저장 중..." : "라이브러리에 저장"}
+              </Button>
+            )}
           </div>
         </main>
       </div>
