@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { isAxiosError } from "axios";
 
 import {
   useGenerationStatus,
@@ -17,7 +18,7 @@ import {
 } from "@/features/revise-storyboard";
 import { useSaveVideoDraft } from "@/features/save-video-draft";
 import { useStartGeneration } from "@/features/start-generation";
-import { getApiErrorCode } from "@/shared/api";
+import { getApiErrorCode, type ApiErrorBody } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
 import { cn, useUnsavedChangesGuard } from "@/shared/lib";
 import {
@@ -145,13 +146,18 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
         onDone?.();
         showToast("success", successMessage);
       },
-      onError: (error) =>
+      onError: (error) => {
+        if (isAxiosError<ApiErrorBody>(error) && getApiErrorCode(error) === "VIDEO_DURATION_EXCEEDED") {
+          setNarrationError(error.response?.data.message ?? "인트로를 포함해 30초 안에 들어가도록 내레이션을 줄여 주세요.");
+          return;
+        }
         showToast(
           "error",
           getApiErrorCode(error) === "STORYBOARD_IN_PROGRESS"
             ? "이 장면은 이미 수정 중이에요. 완료된 뒤 다시 시도해 주세요."
             : "요청에 실패했습니다. 잠시 후 다시 시도해 주세요.",
-        ),
+        );
+      },
     });
 
   const handleReviseImage = () => {
