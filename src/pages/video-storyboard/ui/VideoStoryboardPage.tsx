@@ -27,7 +27,6 @@ import {
   Alert,
   Button,
   ConfirmDialog,
-  InputDialog,
   Pager,
   Textarea,
   Toast,
@@ -60,7 +59,6 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
   const revise = useReviseStoryboard(videoId);
   const saveDraft = useSaveVideoDraft(videoId);
   const queryClient = useQueryClient();
-  const [confirmTitle, setConfirmTitle] = useState(false);
   const startGeneration = useStartGeneration(videoId);
 
   const scenes = storyboard?.scenes ?? [];
@@ -233,17 +231,16 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
       onError: () => showToast("error", "스토리보드를 다시 만들지 못했습니다."),
     });
 
-  const handleNext = (introTitle: string) =>
-    startGeneration.mutate(introTitle, {
+  const handleNext = () =>
+    startGeneration.mutate(undefined, {
       onSuccess: () => {
         queryClient.setQueryData(generationQueryKey(videoId), {
-          status: "IN_PROGRESS", step: "GENERATE_SCENES", introTitle,
+          status: "IN_PROGRESS", step: "GENERATE_SCENES",
         });
         queryClient.removeQueries({ queryKey: ["videos", videoId, "result"] });
         router.push(ROUTES.videoGeneration(videoId));
       },
       onError: (error) => {
-        setConfirmTitle(false);
         // 이미 생성 중이면 진행 화면으로 보낸다
         if (getApiErrorCode(error) === "GENERATION_IN_PROGRESS") {
           router.push(ROUTES.videoGeneration(videoId));
@@ -307,15 +304,15 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             <Alert
               className="mt-5 min-h-0"
               actionsPlacement="end"
-              title="완성된 영상이 있어요"
-              description="장면을 고쳐서 다시 생성하면 새 영상으로 바뀌어요."
+              title="미리 볼 장면이 준비됐어요"
+              description="장면을 확인한 뒤 제목을 입력해 저장할 수 있어요."
               actions={
                 <Button
                   size="xs"
                   variant="secondary"
                   onClick={() => router.push(ROUTES.videoComplete(videoId))}
                 >
-                  완성된 영상 보기
+                  장면 미리보기
                 </Button>
               }
             />
@@ -537,7 +534,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             ) : (
               <Button
                 disabled={!completed || startGeneration.isPending}
-                onClick={() => leaveGuard.guard(() => setConfirmTitle(true))}
+                onClick={() => leaveGuard.guard(handleNext)}
               >
                 {startGeneration.isPending
                   ? "요청 중..."
@@ -549,23 +546,6 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
           </div>
         </main>
       </div>
-
-      {confirmTitle && (
-        <InputDialog
-          open
-          title="인트로에 표시할 제목을 확인해 주세요"
-          label="영상 제목"
-          defaultValue={generation?.introTitle ?? storyboard?.suggestedTitle ?? ""}
-          maxLength={100}
-          pending={startGeneration.isPending}
-          pendingLabel="생성 요청 중..."
-          confirmLabel="이 제목으로 영상 생성"
-          onCancel={() => {
-            if (!startGeneration.isPending) setConfirmTitle(false);
-          }}
-          onConfirm={handleNext}
-        />
-      )}
 
       <LeaveWorkDialog
         open={leaveGuard.reason === "leave"}

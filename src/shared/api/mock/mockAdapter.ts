@@ -171,7 +171,7 @@ async function simulateUpload(config: InternalAxiosRequestConfig, file: File) {
 }
 
 let mockId = 0;
-const introTitles = new Map<string, string>();
+
 const suggestedTitle = "○○역 열차 접촉 사고 안전교육";
 
 let mockTypeSeq = 3;
@@ -455,9 +455,6 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   if (generationMatch) {
     const videoId = generationMatch[1];
     if (method === "POST") {
-      const title = parseBody(config).introTitle?.trim();
-      if (!title || title.length > 100) return fail(config, 400, "INVALID_INPUT");
-      introTitles.set(videoId, title);
       if (generationStartedAt.has(videoId)) retriedGenerationIds.add(videoId);
       generationStartedAt.set(videoId, Date.now());
       return ok(config, null, 202);
@@ -465,7 +462,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     if (!generationStartedAt.has(videoId) && !window.location.pathname.endsWith("/generation")) {
       return fail(config, 404, "JOB_NOT_FOUND");
     }
-    return ok(config, { ...getGenerationStatus(videoId), introTitle: introTitles.get(videoId) });
+    return ok(config, getGenerationStatus(videoId));
   }
 
   // 스토리보드
@@ -502,9 +499,14 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   // 완성 영상 · 저장
   if (method === "GET" && /^\/videos\/[^/]+\/result$/.test(url)) {
+    const id = url.split("/")[2];
+    const saved = mockLibraryVideos.find((item) => item.id === id);
     return ok(config, {
-      durationSec: 30,
-      suggestedFileName: introTitles.get(url.split("/")[2]) ?? suggestedTitle,
+      durationSec: 30, suggestedFileName: saved?.title ?? suggestedTitle,
+      saveStatus: saved ? "COMPLETED" : null, previewGenerationId: saved ? null : 1,
+      scenes: saved ? [] : getMockStoryboard(id).scenes.map((scene) => ({
+        index: scene.index, videoUrl: "", description: scene.description, narration: [],
+      })),
     });
   }
   if (method === "POST" && url === "/accident-types") {

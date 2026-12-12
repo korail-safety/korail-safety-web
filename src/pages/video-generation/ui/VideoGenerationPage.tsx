@@ -56,11 +56,7 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
         queryKey: generationQueryKey(videoId),
       });
     };
-    if (!data?.introTitle) {
-      router.push(ROUTES.videoStoryboard(videoId));
-      return;
-    }
-    retry.mutate(data.introTitle, {
+    retry.mutate(undefined, {
       onSuccess: showProgress,
       onError: (error) => {
         if (getApiErrorCode(error) === "GENERATION_IN_PROGRESS") showProgress();
@@ -92,12 +88,12 @@ export function VideoGenerationPage({ videoId }: { videoId: string }) {
         ) : (
           <JobProgressCard
             icon={<FilmIcon />}
-            title="영상을 생성하고 있습니다"
-            completedTitle="영상 생성이 완료되었습니다"
-            completedDescription="완성된 영상 화면으로 이동합니다."
+            title="미리 볼 장면을 준비하고 있습니다"
+            completedTitle="장면이 준비됐어요"
+            completedDescription="장면 미리보기로 이동합니다."
             footnote="생성이 완료되면 자동으로 다음 화면으로 이동합니다. 이 화면을 벗어나도 생성은 계속되고, 임시저장에서 다시 확인할 수 있어요."
-            steps={GENERATION_JOB_STEPS}
-            currentStep={data?.step}
+            steps={GENERATION_JOB_STEPS.slice(0, 1)}
+            currentStep="GENERATE_SCENES"
             estimatedMinutes={data?.estimatedMinutes}
             progress={data?.progress}
             completed={status === "COMPLETED"}

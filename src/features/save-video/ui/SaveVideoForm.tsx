@@ -14,7 +14,8 @@ interface SaveVideoFormProps {
   formId: string;
   videoId: string;
   defaultFileName?: string;
-  onSaved: () => void;
+  previewGenerationId?: number;
+  defaultAccidentType?: string;
   onError: () => void;
   onPendingChange?: (pending: boolean) => void;
 }
@@ -24,7 +25,8 @@ export function SaveVideoForm({
   formId,
   videoId,
   defaultFileName = "",
-  onSaved,
+  previewGenerationId,
+  defaultAccidentType = "",
   onError,
   onPendingChange,
 }: SaveVideoFormProps) {
@@ -37,16 +39,21 @@ export function SaveVideoForm({
     formState: { errors },
   } = useForm<SaveVideoFormValues>({
     resolver: zodResolver(saveVideoSchema),
-    defaultValues: { fileName: defaultFileName, accidentTypeName: "" },
+    defaultValues: {
+      fileName: defaultFileName,
+      accidentTypeName: defaultAccidentType,
+    },
   });
 
   const onSubmit = (values: SaveVideoFormValues) => {
     onPendingChange?.(true);
-    save.mutate(values, {
-      onSuccess: onSaved,
-      onError,
-      onSettled: () => onPendingChange?.(false),
-    });
+    save.mutate(
+      { ...values, previewGenerationId },
+      {
+        onError,
+        onSettled: () => onPendingChange?.(false),
+      },
+    );
   };
 
   return (
@@ -66,8 +73,13 @@ export function SaveVideoForm({
       className="flex flex-col gap-4"
     >
       <TextField
-        label="파일명"
-        placeholder="파일명을 입력해 주세요."
+        label={previewGenerationId ? "영상 제목" : "파일명"}
+        placeholder={
+          previewGenerationId
+            ? "인트로에 표시할 제목을 입력해 주세요."
+            : "파일명을 입력해 주세요."
+        }
+        maxLength={100}
         error={errors.fileName?.message}
         {...register("fileName")}
       />
