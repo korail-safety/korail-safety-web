@@ -20,9 +20,14 @@ export interface SaveVideoRequest {
 export function useSaveVideo(videoId: string) {
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
+  // 완성 영상 업로드 진행률(0~100). 저장 화면 진행 막대에 쓴다
+  const [uploadPercent, setUploadPercent] = useState(0);
 
   const mutation = useMutation({
-    onMutate: () => setUploading(false),
+    onMutate: () => {
+      setUploading(false);
+      setUploadPercent(0);
+    },
     mutationFn: async ({ browserIntro, ...body }: SaveVideoRequest) => {
       if (browserIntro && body.previewGenerationId) {
         const { titledMovie } = await import("../lib/titleMovie");
@@ -43,6 +48,13 @@ export function useSaveVideo(videoId: string) {
           {
             headers: { "Content-Type": "multipart/form-data" },
             timeout: 120_000,
+            onUploadProgress: (event) => {
+              if (event.total) {
+                setUploadPercent(
+                  Math.round((event.loaded / event.total) * 100),
+                );
+              }
+            },
           },
         );
         return saved.data.status;
@@ -65,5 +77,5 @@ export function useSaveVideo(videoId: string) {
       void queryClient.invalidateQueries({ queryKey: draftsQueryKey });
     },
   });
-  return { ...mutation, uploading };
+  return { ...mutation, uploading, uploadPercent };
 }
