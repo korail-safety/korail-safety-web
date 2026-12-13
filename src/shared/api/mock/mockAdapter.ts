@@ -140,16 +140,17 @@ function getGenerationStatus(videoId: string) {
     return { status: "FAILED", step: "ADD_NARRATION", errorCode: "E-301" };
   }
   if (stepIndex >= GENERATION_STEPS.length) {
-    return { status: "COMPLETED", step: "MERGE_VIDEO" };
+    return { status: "COMPLETED", step: "MERGE_VIDEO", progress: 100 };
   }
   // 장면 만들기는 장면 6개 중 몇 개 끝났는지로 진행률을 셀 수 있다고 가정
   const scenesDone = Math.floor((elapsed / STEP_MS) * 6);
   return {
     status: "IN_PROGRESS",
     step: GENERATION_STEPS[stepIndex],
-    ...(stepIndex === 0 && {
-      progress: Math.round((scenesDone / 6) * (100 / GENERATION_STEPS.length)),
-    }),
+    progress:
+      stepIndex === 0
+        ? Math.round((scenesDone / 6) * 70)
+        : [0, 75, 90][stepIndex],
     estimatedMinutes: Math.max(
       1,
       Math.ceil((GENERATION_STEPS.length * STEP_MS - elapsed) / 60000),
@@ -171,8 +172,8 @@ async function simulateUpload(config: InternalAxiosRequestConfig, file: File) {
 }
 
 let mockId = 0;
-/** 저장(인트로 합치기) 상태 확인 횟수. 영상 id → 조회한 횟수 */
-const mockSavePolls = new Map<string, number>();
+
+const suggestedTitle = "○○역 열차 접촉 사고 안전교육";
 
 let mockTypeSeq = 3;
 const mockAccidentTypes = [
@@ -459,6 +460,12 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       generationStartedAt.set(videoId, Date.now());
       return ok(config, null, 202);
     }
+    if (
+      !generationStartedAt.has(videoId) &&
+      !window.location.pathname.endsWith("/generation")
+    ) {
+      return fail(config, 404, "JOB_NOT_FOUND");
+    }
     return ok(config, getGenerationStatus(videoId));
   }
 
@@ -472,7 +479,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       }
       return ok(config, null, 202);
     }
-    return ok(config, getMockStoryboard(videoId));
+    return ok(config, { ...getMockStoryboard(videoId), suggestedTitle });
   }
   const revisionMatch = url.match(/^\/videos\/([^/]+)\/storyboard\/revisions$/);
   if (method === "POST" && revisionMatch) {
@@ -496,9 +503,21 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   // 완성 영상 · 저장
   if (method === "GET" && /^\/videos\/[^/]+\/result$/.test(url)) {
+    const id = url.split("/")[2];
+    const saved = mockLibraryVideos.find((item) => item.id === id);
     return ok(config, {
-      durationSec: 102,
-      suggestedFileName: "○○역 열차 접촉 사고 안전교육",
+      durationSec: 30,
+      suggestedFileName: saved?.title ?? suggestedTitle,
+      saveStatus: saved ? "COMPLETED" : null,
+      previewGenerationId: saved ? null : 1,
+      scenes: saved
+        ? []
+        : getMockStoryboard(id).scenes.map((scene) => ({
+            index: scene.index,
+            videoUrl: "",
+            description: scene.description,
+            narration: [],
+          })),
     });
   }
   if (method === "POST" && url === "/accident-types") {
@@ -546,30 +565,24 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const savedId = url.split("/")[2];
     const draftIndex = mockDrafts.findIndex((d) => d.id === savedId);
     if (draftIndex >= 0) mockDrafts.splice(draftIndex, 1);
-    mockId += 1;
+    const previous = mockLibraryVideos.findIndex((item) => item.id === savedId);
+    if (previous >= 0) mockLibraryVideos.splice(previous, 1);
     mockLibraryVideos.unshift({
-      id: `lib-saved-${mockId}`,
+      id: savedId,
       title: fileName.trim(),
       updatedAt: new Date().toISOString(),
       accidentTypeId: type.id,
-      durationSec: 102,
+      durationSec: 30,
     });
-    // 실제 서버처럼 바로 응답하고, 인트로 합치기 진행 상태는 GET으로 확인하게 한다
-    mockSavePolls.set(savedId, 0);
-    return ok(config, { status: "PROCESSING" });
+    return ok(config, { status: "COMPLETED" });
   }
   if (method === "GET" && /^\/videos\/[^/]+\/save$/.test(url)) {
-    const savedId = url.split("/")[2];
-    const polls = mockSavePolls.get(savedId);
-    if (polls === undefined) return fail(config, 404, "JOB_NOT_FOUND");
-    mockSavePolls.set(savedId, polls + 1);
-    // 두 번은 진행 중, 세 번째에 완료 (약 6~9초)
-    return ok(config, {
-      status: polls < 2 ? "IN_PROGRESS" : "COMPLETED",
-      step: null,
-      progress: null,
-      errorCode: null,
-    });
+    const exists = mockLibraryVideos.some(
+      (item) => item.id === url.split("/")[2],
+    );
+    return exists
+      ? ok(config, { status: "COMPLETED" })
+      : fail(config, 404, "JOB_NOT_FOUND");
   }
 
   // 라이브러리

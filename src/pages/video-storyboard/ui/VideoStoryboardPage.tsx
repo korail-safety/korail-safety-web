@@ -1,9 +1,11 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {
+  generationQueryKey,
   useGenerationStatus,
   useStartStoryboard,
   useStoryboard,
@@ -55,6 +57,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
   const restart = useStartStoryboard(videoId);
   const revise = useReviseStoryboard(videoId);
   const saveDraft = useSaveVideoDraft(videoId);
+  const queryClient = useQueryClient();
   const startGeneration = useStartGeneration(videoId);
 
   const scenes = storyboard?.scenes ?? [];
@@ -146,7 +149,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
         showToast("success", successMessage);
       },
       onError: (error) => {
-        // 나레이션 길이 제한은 서버가 판단한다.
+         // 나레이션 길이 제한은 서버가 판단한다.
         // 길이 초과(VIDEO_DURATION_EXCEEDED)·완결되지 않은 문장(INVALID_INPUT)은
         // 서버 안내 문구를 수정칸에 그대로 보여줘서, 무엇을 고칠지 같은 자리에서 보게 한다
         const code = getApiErrorCode(error);
@@ -157,6 +160,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
           setNarrationError(
             getApiErrorMessage(error) ??
               "나레이션을 저장하지 못했습니다. 문장을 줄이거나 다듬어 주세요.",
+          
           );
           return;
         }
@@ -239,7 +243,14 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
 
   const handleNext = () =>
     startGeneration.mutate(undefined, {
-      onSuccess: () => router.push(ROUTES.videoGeneration(videoId)),
+      onSuccess: () => {
+        queryClient.setQueryData(generationQueryKey(videoId), {
+          status: "IN_PROGRESS",
+          step: "GENERATE_SCENES",
+        });
+        queryClient.removeQueries({ queryKey: ["videos", videoId, "result"] });
+        router.push(ROUTES.videoGeneration(videoId));
+      },
       onError: (error) => {
         // 이미 생성 중이면 진행 화면으로 보낸다
         if (getApiErrorCode(error) === "GENERATION_IN_PROGRESS") {
@@ -304,15 +315,15 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             <Alert
               className="mt-5 min-h-0"
               actionsPlacement="end"
-              title="완성된 영상이 있어요"
-              description="장면을 고쳐서 다시 생성하면 새 영상으로 바뀌어요."
+              title="미리 볼 장면이 준비됐어요"
+              description="장면을 확인한 뒤 제목을 입력해 저장할 수 있어요."
               actions={
                 <Button
                   size="xs"
                   variant="secondary"
                   onClick={() => router.push(ROUTES.videoComplete(videoId))}
                 >
-                  완성된 영상 보기
+                  장면 미리보기
                 </Button>
               }
             />

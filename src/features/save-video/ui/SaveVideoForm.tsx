@@ -6,30 +6,25 @@ import { Controller, useForm } from "react-hook-form";
 import { AccidentTypeField } from "@/entities/accident-type";
 import { TextField } from "@/shared/ui";
 
-import { useSaveVideo } from "../api/saveVideo";
 import { saveVideoSchema, type SaveVideoFormValues } from "../model/schema";
 
 interface SaveVideoFormProps {
   /** 바깥의 제출 버튼이 form 속성으로 연결할 id */
   formId: string;
-  videoId: string;
   defaultFileName?: string;
-  onSaved: () => void;
-  onError: () => void;
-  onPendingChange?: (pending: boolean) => void;
+  previewGenerationId?: number;
+  defaultAccidentType?: string;
+  onSave: (values: SaveVideoFormValues) => void;
 }
 
 /** 파일명 + 사고 유형을 입력받아 영상을 저장한다 */
 export function SaveVideoForm({
   formId,
-  videoId,
   defaultFileName = "",
-  onSaved,
-  onError,
-  onPendingChange,
+  previewGenerationId,
+  defaultAccidentType = "",
+  onSave,
 }: SaveVideoFormProps) {
-  const save = useSaveVideo(videoId);
-
   const {
     register,
     control,
@@ -37,23 +32,17 @@ export function SaveVideoForm({
     formState: { errors },
   } = useForm<SaveVideoFormValues>({
     resolver: zodResolver(saveVideoSchema),
-    defaultValues: { fileName: defaultFileName, accidentTypeName: "" },
+    defaultValues: {
+      fileName: defaultFileName,
+      accidentTypeName: defaultAccidentType,
+    },
   });
-
-  const onSubmit = (values: SaveVideoFormValues) => {
-    onPendingChange?.(true);
-    save.mutate(values, {
-      onSuccess: onSaved,
-      onError,
-      onSettled: () => onPendingChange?.(false),
-    });
-  };
 
   return (
     <form
       id={formId}
       noValidate
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(onSave)}
       // 입력칸에서 Enter를 눌러도 저장(제출)되지 않게 한다. 저장은 버튼으로만
       onKeyDown={(event) => {
         if (
@@ -66,8 +55,13 @@ export function SaveVideoForm({
       className="flex flex-col gap-4"
     >
       <TextField
-        label="파일명"
-        placeholder="파일명을 입력해 주세요."
+        label={previewGenerationId ? "영상 제목" : "파일명"}
+        placeholder={
+          previewGenerationId
+            ? "인트로에 표시할 제목을 입력해 주세요."
+            : "파일명을 입력해 주세요."
+        }
+        maxLength={100}
         error={errors.fileName?.message}
         {...register("fileName")}
       />
