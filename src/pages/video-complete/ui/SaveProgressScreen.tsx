@@ -17,15 +17,46 @@ const SAVE_STEPS: JobStep[] = [
   },
 ];
 
+const BROWSER_STEPS: JobStep[] = [
+  {
+    key: "title",
+    label: "제목 인트로 만들기",
+    progressLabel: "제목 인트로를 붙이고 있어요",
+    description: "미리 본 영상 앞에 3초짜리 제목을 붙입니다.",
+  },
+  {
+    key: "upload",
+    label: "라이브러리에 저장",
+    progressLabel: "완성된 영상을 업로드하고 있어요",
+    description: "업로드가 끝나면 라이브러리에서 재생할 수 있어요.",
+  },
+];
+
 export function SaveProgressScreen({
   accepted,
   preview,
   reconnecting,
+  localIntro,
+  uploading,
 }: {
   accepted: boolean;
   preview: boolean;
   reconnecting: boolean;
+  localIntro?: boolean;
+  uploading?: boolean;
 }) {
+  const steps = localIntro
+    ? BROWSER_STEPS
+    : preview
+      ? SAVE_STEPS
+      : SAVE_STEPS.slice(0, 1);
+  const currentStep = localIntro
+    ? uploading
+      ? "upload"
+      : "title"
+    : accepted
+      ? "render"
+      : "request";
   return (
     <main className="flex flex-1 flex-col items-center px-5 py-10 sm:px-8 lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable] [&>*]:my-auto">
       <JobProgressCard
@@ -33,15 +64,17 @@ export function SaveProgressScreen({
         title="영상을 저장하고 있어요"
         completedTitle="라이브러리에 저장했어요."
         completedDescription="라이브러리에서 영상을 확인할 수 있어요."
-        steps={preview ? SAVE_STEPS : SAVE_STEPS.slice(0, 1)}
-        currentStep={accepted ? "render" : "request"}
+        steps={steps}
+        currentStep={currentStep}
         progress="indeterminate"
         footnote={
-          reconnecting
-            ? "서버 연결을 다시 확인하고 있어요. 연결되면 저장 상태를 표시합니다."
-            : accepted
-              ? "화면을 나가도 저장은 계속됩니다. 완료된 영상은 라이브러리에서 확인할 수 있어요."
-              : "저장이 완료되면 자동으로 알려드릴게요."
+          localIntro
+            ? "저장이 끝날 때까지 이 화면을 열어 두세요."
+            : reconnecting
+              ? "서버 연결을 다시 확인하고 있어요. 연결되면 저장 상태를 표시합니다."
+              : accepted
+                ? "화면을 나가도 저장은 계속됩니다. 완료된 영상은 라이브러리에서 확인할 수 있어요."
+                : "저장이 완료되면 자동으로 알려드릴게요."
         }
       />
     </main>

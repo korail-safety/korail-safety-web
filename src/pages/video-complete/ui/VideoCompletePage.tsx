@@ -37,7 +37,7 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
   const accepted = data?.saveStatus === "IN_PROGRESS";
   const saving = save.isPending || accepted;
   const saved = data?.saveStatus === "COMPLETED";
-  const preview = !!data?.scenes?.length;
+  const preview = !!data?.browserIntro || !!data?.scenes?.length;
   const queryClient = useQueryClient();
   useEffect(() => {
     if (saved) {
@@ -47,9 +47,12 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
   }, [saved, queryClient]);
   const [errorToastId, setErrorToastId] = useState<number | null>(null);
   // 라이브러리에 저장하기 전에 나가면 임시저장할지 묻는다 (저장 전 영상은 아직 임시저장 목록에 있다)
-  const leaveGuard = useUnsavedChangesGuard(false, {
-    confirmLeave: !!data && !saving && !saved,
-  });
+  const leaveGuard = useUnsavedChangesGuard(
+    Boolean(data?.browserIntro && saving),
+    {
+      confirmLeave: !!data && !saving && !saved,
+    },
+  );
 
   const topBar = (
     <AppTopBar
@@ -62,9 +65,20 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
       <>
         {topBar}
         <SaveProgressScreen
+          localIntro={!!data?.browserIntro}
+          uploading={save.uploading}
           accepted={accepted}
           preview={preview}
           reconnecting={isError}
+        />
+        <ConfirmDialog
+          open={leaveGuard.reason === "dirty"}
+          title="영상을 저장하고 있어요. 화면을 나갈까요?"
+          description="지금 나가면 저장이 중단될 수 있어요."
+          cancelLabel="계속 저장"
+          confirmLabel="나가기"
+          onCancel={leaveGuard.cancel}
+          onConfirm={leaveGuard.confirm}
         />
       </>
     );
@@ -90,7 +104,7 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
             {preview
-              ? "본편을 시청한 뒤 제목을 입력해 주세요. 저장하면 인트로와 본편을 한 번에 만듭니다."
+              ? "본편을 시청한 뒤 제목을 입력해 주세요. 저장하면 입력한 제목이 본편 앞에 3초 동안 표시됩니다."
               : data?.requiresIntroGeneration
                 ? "기존 장면을 확인하고 인트로를 완성해 주세요."
                 : "완성본을 확인한 뒤 파일명과 사고 유형을 정해 저장해 주세요."}
@@ -157,6 +171,7 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
                         save.mutate(
                           {
                             ...values,
+                            browserIntro: data.browserIntro,
                             previewGenerationId:
                               data.previewGenerationId ?? undefined,
                           },

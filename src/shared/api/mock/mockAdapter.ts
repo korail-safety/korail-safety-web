@@ -140,16 +140,17 @@ function getGenerationStatus(videoId: string) {
     return { status: "FAILED", step: "ADD_NARRATION", errorCode: "E-301" };
   }
   if (stepIndex >= GENERATION_STEPS.length) {
-    return { status: "COMPLETED", step: "MERGE_VIDEO" };
+    return { status: "COMPLETED", step: "MERGE_VIDEO", progress: 100 };
   }
   // 장면 만들기는 장면 6개 중 몇 개 끝났는지로 진행률을 셀 수 있다고 가정
   const scenesDone = Math.floor((elapsed / STEP_MS) * 6);
   return {
     status: "IN_PROGRESS",
     step: GENERATION_STEPS[stepIndex],
-    ...(stepIndex === 0 && {
-      progress: Math.round((scenesDone / 6) * (100 / GENERATION_STEPS.length)),
-    }),
+    progress:
+      stepIndex === 0
+        ? Math.round((scenesDone / 6) * 70)
+        : [0, 75, 90][stepIndex],
     estimatedMinutes: Math.max(
       1,
       Math.ceil((GENERATION_STEPS.length * STEP_MS - elapsed) / 60000),

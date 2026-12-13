@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient, getApiErrorCode } from "@/shared/api";
 
 import type { GenerationStatus, GenerationStep } from "../model/enums";
+import type { PreviewStep } from "../model/jobSteps";
 
 /**
  * 영상 생성 상태. 실제 생성은 서버가 아니라 Make(자동화 도구)에서 돌고,
@@ -11,7 +12,7 @@ import type { GenerationStatus, GenerationStep } from "../model/enums";
 export interface GenerationStatusResponse {
   introTitle?: string | null;
   status: GenerationStatus;
-  step?: GenerationStep | null;
+  step?: GenerationStep | PreviewStep | null;
   estimatedMinutes?: number | null;
   /** 진행률 0~100. 서버가 셀 수 있을 때만 */
   progress?: number | null;

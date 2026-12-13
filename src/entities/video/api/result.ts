@@ -4,6 +4,7 @@ import { apiClient, getApiErrorCode } from "@/shared/api";
 import { keepPresignedUrl } from "@/shared/lib";
 
 export interface VideoResultResponse {
+  browserIntro?: boolean;
   requiresIntroGeneration?: boolean;
   previewGenerationId?: number | null;
   scenes?: {
@@ -31,8 +32,9 @@ export interface VideoResultResponse {
 }
 
 /** 생성이 끝난 최종 영상 정보. 아직 완성 전이면 서버가 409 VIDEO_NOT_READY */
-export function useVideoResult(videoId: string) {
+export function useVideoResult(videoId: string, enabled = true) {
   return useQuery({
+    enabled,
     // 완성 전(409)은 다시 시도해도 같으니 바로 실패로 넘긴다
     retry: (count, error) =>
       getApiErrorCode(error) !== "VIDEO_NOT_READY" && count < 1,

@@ -15,6 +15,8 @@
     "@hookform/resolvers": "^7.0.5",
     "@tanstack/react-query": "^5.107.1",
     "axios": "^1.21.0",
+    "h264-mp4-encoder": "^1.0.12",
+    "mp4box": "^2.6.0",
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
