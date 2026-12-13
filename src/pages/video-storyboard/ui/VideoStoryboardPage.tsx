@@ -314,15 +314,15 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
             <Alert
               className="mt-5 min-h-0"
               actionsPlacement="end"
-              title="미리 볼 장면이 준비됐어요"
-              description="장면을 확인한 뒤 제목을 입력해 저장할 수 있어요."
+              title="미리보기 영상이 준비됐어요"
+              description="영상을 확인하고 제목을 입력해 저장하세요. 장면을 고쳐서 다시 생성하면 새 영상으로 바뀌어요."
               actions={
                 <Button
                   size="xs"
                   variant="secondary"
                   onClick={() => router.push(ROUTES.videoComplete(videoId))}
                 >
-                  장면 미리보기
+                  영상 미리보기
                 </Button>
               }
             />

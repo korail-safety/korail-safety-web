@@ -60,7 +60,7 @@ export function SceneNarration({
           <div className="flex items-start gap-2">
             <p
               aria-live="polite"
-              className="min-w-0 flex-1 pt-1 text-2xs leading-4 text-danger"
+              className="-mt-1.5 min-w-0 flex-1 text-2xs leading-4 text-danger"
             >
               {error}
             </p>

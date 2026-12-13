@@ -38,12 +38,15 @@ export function SaveProgressScreen({
   reconnecting,
   localIntro,
   uploading,
+  uploadPercent = 0,
 }: {
   accepted: boolean;
   preview: boolean;
   reconnecting: boolean;
   localIntro?: boolean;
   uploading?: boolean;
+  /** 완성 영상 업로드 진행률 (0~100) */
+  uploadPercent?: number;
 }) {
   const steps = localIntro
     ? BROWSER_STEPS
@@ -66,7 +69,12 @@ export function SaveProgressScreen({
         completedDescription="라이브러리에서 영상을 확인할 수 있어요."
         steps={steps}
         currentStep={currentStep}
-        progress="indeterminate"
+        // 다른 진행 화면처럼 채워지는 막대로 보여준다.
+        // 브라우저 저장: 제목 붙이기는 20%, 업로드는 실제 업로드 진행률을 50~100%에 맞춘다.
+        // 서버 저장: 진행률을 알 수 없어 단계 기준으로 채운다 (값을 넘기지 않으면 카드가 계산)
+        progress={
+          localIntro ? (uploading ? 50 + uploadPercent / 2 : 20) : undefined
+        }
         footnote={
           localIntro
             ? "저장이 끝날 때까지 이 화면을 열어 두세요."
