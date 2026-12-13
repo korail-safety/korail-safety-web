@@ -70,7 +70,7 @@ export const GENERATION_STEP = {
   GENERATE_SCENES: {
     label: "장면 영상 만들기",
     progressLabel: "장면 영상 만드는 중",
-    description: "스토리보드의 장면을 하나씩 영상으로 만들고 있어요.",
+    description: "스토리보드 장면을 최대 3개씩 동시에 영상으로 만들고 있어요.",
   },
   ADD_NARRATION: {
     label: "나레이션·자막 입히기",

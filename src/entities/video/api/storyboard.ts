@@ -1,4 +1,9 @@
-import { replaceEqualDeep, useMutation, useQuery } from "@tanstack/react-query";
+import {
+  replaceEqualDeep,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { apiClient } from "@/shared/api";
 import { keepPresignedUrl } from "@/shared/lib";
@@ -23,6 +28,7 @@ export interface StoryboardScene {
 }
 
 export interface StoryboardResponse {
+  suggestedTitle?: string | null;
   /**
    * 전체 상태. 장면을 구성하는 중이거나 어느 장면이든 만드는 중이면 IN_PROGRESS,
    * 장면 구성 자체가 실패했거나 실패한 장면이 있으면 FAILED
@@ -89,9 +95,19 @@ export function useStoryboard(videoId: string) {
  * 이미 만든 스토리보드가 있으면 서버가 409 STORYBOARD_ALREADY_EXISTS를 준다
  */
 export function useStartStoryboard(videoId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = storyboardQueryKey(videoId);
   return useMutation({
     mutationFn: async () => {
       await apiClient.post(`/videos/${videoId}/storyboard`);
+    },
+    onSuccess: () => {
+      queryClient.setQueryData<StoryboardResponse>(queryKey, (previous) =>
+        previous?.status === "FAILED" && previous.scenes.length === 0
+          ? { ...previous, status: "IN_PROGRESS", errorCode: null }
+          : previous,
+      );
+      void queryClient.invalidateQueries({ queryKey });
     },
   });
 }

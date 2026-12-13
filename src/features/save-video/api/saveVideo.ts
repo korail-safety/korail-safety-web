@@ -1,48 +1,69 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { accidentTypesQueryKey } from "@/entities/accident-type";
-import type { GenerationStatusResponse } from "@/entities/video";
+import {
+  draftsQueryKey,
+  libraryVideosQueryKey,
+  type VideoResultResponse,
+} from "@/entities/video";
 import { apiClient } from "@/shared/api";
 
 export interface SaveVideoRequest {
   fileName: string;
+  previewGenerationId?: number;
+  browserIntro?: boolean;
   /** 기존 유형 이름 또는 새로 만들 유형 이름 (서버가 없으면 새로 만든다) */
   accidentTypeName: string;
 }
 
-const POLLING_INTERVAL_MS = 3000;
-/** 인트로 합치기가 이 시간 안에 안 끝나면 실패로 본다 (Make가 콜백을 못 보낸 경우 등) */
-const POLLING_TIMEOUT_MS = 10 * 60 * 1000;
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * 완성된 영상을 라이브러리에 저장한다.
- * 저장하면 서버가 영상 앞에 3초 인트로(제목)를 붙이는 작업을 시작하고 바로 응답한다.
- * 그래서 저장 상태를 3초마다 확인해서, 인트로까지 붙어 라이브러리에 들어가면(COMPLETED) 성공으로 끝낸다.
- */
 export function useSaveVideo(videoId: string) {
   const queryClient = useQueryClient();
+  const [uploading, setUploading] = useState(false);
 
-  return useMutation({
-    mutationFn: async (body: SaveVideoRequest) => {
-      await apiClient.post(`/videos/${videoId}/save`, body);
-
-      const startedAt = Date.now();
-      while (Date.now() - startedAt < POLLING_TIMEOUT_MS) {
-        await sleep(POLLING_INTERVAL_MS);
-        const { data } = await apiClient.get<GenerationStatusResponse>(
-          `/videos/${videoId}/save`,
+  const mutation = useMutation({
+    onMutate: () => setUploading(false),
+    mutationFn: async ({ browserIntro, ...body }: SaveVideoRequest) => {
+      if (browserIntro && body.previewGenerationId) {
+        const { titledMovie } = await import("../lib/titleMovie");
+        const movie = await titledMovie(
+          videoId,
+          body.previewGenerationId,
+          body.fileName,
         );
-        if (data.status === "COMPLETED") return;
-        if (data.status === "FAILED") {
-          throw new Error(data.errorCode ?? "SAVE_FAILED");
-        }
+        const form = new FormData();
+        form.append("movie", movie, "final.mp4");
+        form.append("fileName", body.fileName);
+        form.append("accidentTypeName", body.accidentTypeName);
+        form.append("previewGenerationId", String(body.previewGenerationId));
+        setUploading(true);
+        const saved = await apiClient.post<{ status: "COMPLETED" }>(
+          `/videos/${videoId}/save-with-intro`,
+          form,
+          {
+            headers: { "Content-Type": "multipart/form-data" },
+            timeout: 120_000,
+          },
+        );
+        return saved.data.status;
       }
-      throw new Error("SAVE_TIMEOUT");
+      const { data } = await apiClient.post<{
+        status: "IN_PROGRESS" | "COMPLETED";
+      }>(`/videos/${videoId}/save`, body);
+      return data.status;
     },
-    // 새 사고 유형이 생겼을 수 있으므로 목록을 다시 불러온다
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: accidentTypesQueryKey }),
+    onSuccess: (saveStatus) => {
+      queryClient.setQueryData<VideoResultResponse>(
+        ["videos", videoId, "result"],
+        (previous) => previous && { ...previous, saveStatus },
+      );
+      void queryClient.invalidateQueries({
+        queryKey: ["videos", videoId, "result"],
+      });
+      void queryClient.invalidateQueries({ queryKey: accidentTypesQueryKey });
+      void queryClient.invalidateQueries({ queryKey: libraryVideosQueryKey });
+      void queryClient.invalidateQueries({ queryKey: draftsQueryKey });
+    },
   });
+  return { ...mutation, uploading };
 }

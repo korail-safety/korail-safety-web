@@ -1,14 +1,19 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import {
+  draftsQueryKey,
+  libraryVideosQueryKey,
   useVideoResult,
   VIDEO_CREATION_STEP,
   VIDEO_CREATION_STEPS,
 } from "@/entities/video";
-import { SaveVideoForm } from "@/features/save-video";
+import { ScenePreview } from "./ScenePreview";
+import { SaveProgressScreen } from "./SaveProgressScreen";
+import { SaveVideoForm, useSaveVideo } from "@/features/save-video";
 import { getApiErrorCode } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
 import { useUnsavedChangesGuard } from "@/shared/lib";
@@ -28,27 +33,81 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
     if (notReady) router.replace(ROUTES.videoGeneration(videoId));
   }, [notReady, router, videoId]);
 
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const save = useSaveVideo(videoId);
+  const accepted = data?.saveStatus === "IN_PROGRESS";
+  const saving = save.isPending || accepted;
+  const saved = data?.saveStatus === "COMPLETED";
+  const preview = !!data?.browserIntro || !!data?.scenes?.length;
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (saved) {
+      void queryClient.invalidateQueries({ queryKey: libraryVideosQueryKey });
+      void queryClient.invalidateQueries({ queryKey: draftsQueryKey });
+    }
+  }, [saved, queryClient]);
   const [errorToastId, setErrorToastId] = useState<number | null>(null);
   // 라이브러리에 저장하기 전에 나가면 임시저장할지 묻는다 (저장 전 영상은 아직 임시저장 목록에 있다)
-  const leaveGuard = useUnsavedChangesGuard(false, {
-    confirmLeave: !!data && !saved,
-  });
+  const leaveGuard = useUnsavedChangesGuard(
+    Boolean(data?.browserIntro && saving),
+    {
+      confirmLeave: !!data && !saving && !saved,
+    },
+  );
+
+  const topBar = (
+    <AppTopBar
+      items={VIDEO_CREATION_STEPS}
+      currentIndex={VIDEO_CREATION_STEP.generate}
+    />
+  );
+  if (saving && !saved) {
+    return (
+      <>
+        {topBar}
+        <SaveProgressScreen
+          localIntro={!!data?.browserIntro}
+          uploading={save.uploading}
+          accepted={accepted}
+          preview={preview}
+          reconnecting={isError}
+        />
+        <ConfirmDialog
+          open={leaveGuard.reason === "dirty"}
+          title="영상을 저장하고 있어요. 화면을 나갈까요?"
+          description="지금 나가면 저장이 중단될 수 있어요."
+          cancelLabel="계속 저장"
+          confirmLabel="나가기"
+          onCancel={leaveGuard.cancel}
+          onConfirm={leaveGuard.confirm}
+        />
+      </>
+    );
+  }
+  if (!data && (!isError || notReady)) {
+    return (
+      <>
+        {topBar}
+        <main className="flex flex-1 items-center justify-center text-ink-secondary">
+          <p role="status">영상 상태를 확인하고 있어요.</p>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
-      <AppTopBar
-        items={VIDEO_CREATION_STEPS}
-        currentIndex={VIDEO_CREATION_STEP.generate}
-      />
+      {topBar}
       <div className="flex flex-1 flex-col lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable]">
         <main className="mx-auto flex w-full max-w-[1280px] 2xl:max-w-[1600px] flex-1 flex-col px-5 pt-6 pb-8 sm:px-8 lg:px-[35px] lg:pt-[33px]">
           <h1 className="text-2xl font-bold text-ink sm:text-[28px]">
-            영상이 성공적으로 제작되었습니다.
+            {preview ? "영상 미리보기" : "영상 확인"}
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            지금 바로 영상을 시청하고 저장할 수 있습니다.
+            {preview
+              ? "본편을 시청한 뒤 제목을 입력해 주세요. 저장하면 입력한 제목이 본편 앞에 3초 동안 표시됩니다."
+              : data?.requiresIntroGeneration
+                ? "기존 장면을 확인하고 인트로를 완성해 주세요."
+                : "완성본을 확인한 뒤 파일명과 사고 유형을 정해 저장해 주세요."}
           </p>
 
           {isError && !notReady ? (
@@ -62,30 +121,68 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
             </div>
           ) : (
             <div className="mt-6 grid gap-6 lg:grid-cols-[320px_1fr]">
-              {/* 영상은 세로(9:16, 쇼츠). 폭 320px로 고정하고, 오른쪽 저장 카드는 그 높이에 맞춘다 */}
-              <VideoPlayer
-                src={data?.videoUrl}
-                durationSec={data?.durationSec}
-                className={
-                  data
-                    ? "mx-auto aspect-[9/16] w-full max-w-[320px]"
-                    : "mx-auto aspect-[9/16] w-full max-w-[320px] animate-pulse"
-                }
-              />
+              {data?.scenes?.some((scene) => scene.videoUrl) &&
+              !data.videoUrl ? (
+                <ScenePreview
+                  key={data.previewGenerationId}
+                  scenes={data.scenes}
+                />
+              ) : (
+                <VideoPlayer
+                  src={data?.videoUrl}
+                  durationSec={data?.durationSec ?? undefined}
+                  className="mx-auto aspect-[9/16] w-full max-w-[320px]"
+                />
+              )}
 
               <section className="flex flex-col rounded-card bg-white p-5 sm:p-[30px]">
                 <h2 className="text-lg font-bold text-ink">
-                  영상이 준비됐어요
+                  {preview ? "제목 입력 및 저장" : "라이브러리에 저장"}
                 </h2>
                 <div className="mt-5">
-                  {data && (
+                  {data?.requiresIntroGeneration && (
+                    <p>
+                      이전 방식으로 만든 본편입니다. 스토리보드에서 장면을
+                      준비한 뒤 이 화면에서 제목을 입력해 주세요.
+                    </p>
+                  )}
+                  {data?.saveStatus === "FAILED" && (
+                    <p role="alert" className="mb-3 text-danger">
+                      {data.saveErrorCode === "E-306"
+                        ? "30초를 넘었습니다. 스토리보드에서 내레이션을 줄여 주세요."
+                        : "최종 영상 제작에 실패했습니다. 준비된 장면으로 다시 저장할 수 있어요."}
+                    </p>
+                  )}
+                  {data && !data.requiresIntroGeneration && !saved && (
                     <SaveVideoForm
                       formId={FORM_ID}
-                      videoId={videoId}
-                      defaultFileName={data.suggestedFileName ?? ""}
-                      onSaved={() => setSaved(true)}
-                      onError={() => setErrorToastId(Date.now())}
-                      onPendingChange={setSaving}
+                      defaultFileName={
+                        save.variables?.fileName ?? data.suggestedFileName ?? ""
+                      }
+                      previewGenerationId={
+                        data.previewGenerationId ?? undefined
+                      }
+                      defaultAccidentType={
+                        save.variables?.accidentTypeName ??
+                        data.accidentTypeName ??
+                        ""
+                      }
+                      onSave={(values) => {
+                        save.mutate(
+                          {
+                            ...values,
+                            browserIntro: data.browserIntro,
+                            previewGenerationId:
+                              data.previewGenerationId ?? undefined,
+                          },
+                          {
+                            onError: () => {
+                              setErrorToastId(Date.now());
+                              void refetch();
+                            },
+                          },
+                        );
+                      }}
                     />
                   )}
                 </div>
@@ -98,14 +195,21 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
                 다시 생성하면 고친 장면만 새로 만들고 나머지 장면 영상은 재사용된다 */}
             <Button
               variant="secondary"
-              disabled={saving}
               onClick={() => router.push(ROUTES.videoStoryboard(videoId))}
             >
-              이전: 스토리보드 수정
+              스토리보드 수정
             </Button>
-            <Button type="submit" form={FORM_ID} disabled={!data || saving}>
-              {saving ? "저장 중..." : "라이브러리에 저장"}
-            </Button>
+            {data?.requiresIntroGeneration ? (
+              <Button
+                onClick={() => router.push(ROUTES.videoStoryboard(videoId))}
+              >
+                장면 준비하기
+              </Button>
+            ) : (
+              <Button type="submit" form={FORM_ID} disabled={!data || saved}>
+                {preview ? "제목 확정하고 저장" : "라이브러리에 저장"}
+              </Button>
+            )}
           </div>
         </main>
       </div>
@@ -133,7 +237,7 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
           <Toast
             key={errorToastId}
             variant="error"
-            message="저장에 실패했습니다. 잠시 후 다시 시도해 주세요."
+            message="저장하지 못했습니다. 현재 장면과 저장 상태를 확인한 뒤 다시 시도해 주세요."
             duration={4000}
             onClose={() => setErrorToastId(null)}
           />

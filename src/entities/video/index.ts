@@ -77,6 +77,10 @@ export {
   type SortOrder,
   type VideoStatus,
 } from "./model/enums";
-export { ANALYSIS_JOB_STEPS, GENERATION_JOB_STEPS } from "./model/jobSteps";
+export {
+  ANALYSIS_JOB_STEPS,
+  GENERATION_JOB_STEPS,
+  PREVIEW_JOB_STEPS,
+} from "./model/jobSteps";
 export { ExtractedInfoList } from "./ui/ExtractedInfoList";
 export { LibraryVideoCard } from "./ui/LibraryVideoCard";
