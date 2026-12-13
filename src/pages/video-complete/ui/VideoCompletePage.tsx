@@ -198,7 +198,7 @@ export function VideoCompletePage({ videoId }: { videoId: string }) {
               variant="secondary"
               onClick={() => router.push(ROUTES.videoStoryboard(videoId))}
             >
-              이전 : 스토리보드 수정
+              이전: 스토리보드 수정
             </Button>
             {data?.requiresIntroGeneration ? (
               <Button
