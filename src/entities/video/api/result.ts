@@ -31,6 +31,9 @@ export interface VideoResultResponse {
   suggestedFileName?: string | null;
 }
 
+export const videoResultQueryKey = (videoId: string) =>
+  ["videos", videoId, "result"] as const;
+
 /** 생성이 끝난 최종 영상 정보. 아직 완성 전이면 서버가 409 VIDEO_NOT_READY */
 export function useVideoResult(videoId: string, enabled = true) {
   return useQuery({
@@ -38,7 +41,7 @@ export function useVideoResult(videoId: string, enabled = true) {
     // 완성 전(409)은 다시 시도해도 같으니 바로 실패로 넘긴다
     retry: (count, error) =>
       getApiErrorCode(error) !== "VIDEO_NOT_READY" && count < 1,
-    queryKey: ["videos", videoId, "result"],
+    queryKey: videoResultQueryKey(videoId),
     structuralSharing: (previous, current) => {
       const old = previous as VideoResultResponse | undefined;
       const next = current as VideoResultResponse;

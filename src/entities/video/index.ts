@@ -40,7 +40,11 @@ export {
   type DraftsParams,
 } from "./api/drafts";
 export { DraftVideoCard } from "./ui/DraftVideoCard";
-export { useVideoResult, type VideoResultResponse } from "./api/result";
+export {
+  useVideoResult,
+  videoResultQueryKey,
+  type VideoResultResponse,
+} from "./api/result";
 export {
   storyboardQueryKey,
   useStartStoryboard,

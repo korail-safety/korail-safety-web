@@ -1,4 +1,9 @@
 import type { StoryboardScene } from "@/entities/video";
+import {
+  estimateNarrationSeconds,
+  NARRATION_MAX_SECONDS,
+} from "@/features/revise-storyboard";
+import { cn } from "@/shared/lib";
 import { Button, PencilIcon, Textarea } from "@/shared/ui";
 
 interface SceneNarrationProps {
@@ -29,12 +34,26 @@ export function SceneNarration({
   onCancel,
   onSave,
 }: SceneNarrationProps) {
+  // 고치는 중에는 입력한 글자 수로 예상 초를 바로 보여주고, 최대 초를 넘으면 저장을 막는다
+  const draftSeconds =
+    draft !== null ? estimateNarrationSeconds(draft.trim()) : null;
+  const tooLong = draftSeconds !== null && draftSeconds > NARRATION_MAX_SECONDS;
+
   return (
     <div className="rounded-control bg-page  p-5 text-[14px] leading-relaxed mb-2 ">
       <p className="text-xs font-bold text-ink-secondary">
         나레이션
-        {scene.durationSec !== null && (
-          <span className="font-normal"> · 예상 {scene.durationSec}초</span>
+        {draftSeconds !== null ? (
+          <span
+            className={cn("font-normal", tooLong && "font-bold text-danger")}
+          >
+            {" "}
+            · 예상 {draftSeconds}초 / 최대 {NARRATION_MAX_SECONDS}초
+          </span>
+        ) : (
+          scene.durationSec !== null && (
+            <span className="font-normal"> · 예상 {scene.durationSec}초</span>
+          )
         )}
       </p>
 
@@ -47,7 +66,14 @@ export function SceneNarration({
             value={draft}
             maxLength={maxLength}
             counterPosition="inside"
-            error={error}
+            // 에러 문구를 입력칸 쪽으로 살짝 붙인다
+            className="[&>p]:-mt-1"
+            error={
+              error ??
+              (tooLong
+                ? `나레이션은 ${NARRATION_MAX_SECONDS}초 이내로 줄여 주세요. 길면 장면 영상이 반복돼요.`
+                : undefined)
+            }
             disabled={saving}
             onChange={(event) => onChange(event.target.value)}
           />
@@ -60,7 +86,7 @@ export function SceneNarration({
             >
               취소
             </Button>
-            <Button size="xs" disabled={saving} onClick={onSave}>
+            <Button size="xs" disabled={saving || tooLong} onClick={onSave}>
               {saving ? "저장 중..." : "저장"}
             </Button>
           </div>
