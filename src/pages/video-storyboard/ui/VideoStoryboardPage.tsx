@@ -149,7 +149,7 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
         showToast("success", successMessage);
       },
       onError: (error) => {
-         // 나레이션 길이 제한은 서버가 판단한다.
+        // 나레이션 길이 제한은 서버가 판단한다.
         // 길이 초과(VIDEO_DURATION_EXCEEDED)·완결되지 않은 문장(INVALID_INPUT)은
         // 서버 안내 문구를 수정칸에 그대로 보여줘서, 무엇을 고칠지 같은 자리에서 보게 한다
         const code = getApiErrorCode(error);
@@ -160,7 +160,6 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
           setNarrationError(
             getApiErrorMessage(error) ??
               "나레이션을 저장하지 못했습니다. 문장을 줄이거나 다듬어 주세요.",
-          
           );
           return;
         }
