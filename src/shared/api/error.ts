@@ -14,3 +14,9 @@ export function getApiErrorCode(error: unknown) {
   if (!isAxiosError<ApiErrorBody>(error)) return undefined;
   return error.response?.data?.code;
 }
+
+/** API 에러에서 서버가 내려준 안내 문구를 꺼낸다. 없으면 undefined. */
+export function getApiErrorMessage(error: unknown) {
+  if (!isAxiosError<ApiErrorBody>(error)) return undefined;
+  return error.response?.data?.message;
+}
