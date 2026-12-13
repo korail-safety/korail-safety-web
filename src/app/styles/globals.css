@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/*
+ * 디자인 토큰 — Figma "0 · Design Guide" / "0 · Main Components" 기준
+ * 색상·폰트·radius는 여기서만 정의하고, 컴포넌트에서는 토큰 클래스만 사용한다.
+ */
+@theme {
+  /* Brand */
+  --color-primary: #2878c8; /* Action Blue */
+  --color-primary-hover: #2269ad;
+  --color-primary-subtle: #f6f9fd; /* 업로드 영역 배경 */
+  --color-navy: #17365d; /* Primary Navy */
+  --color-canvas: #e0e6ed; /* Canvas — 배경·테두리 */
+  --color-danger: #be4242; /* Warning */
+  --color-danger-hover: #a83939;
+
+  /* Text */
+  --color-ink: #202d3e; /* 기본 텍스트 */
+  --color-ink-secondary: #687688; /* 보조 텍스트·placeholder */
+  --color-ink-tertiary: #5b6675; /* 검색 placeholder 등 */
+  --color-ink-disabled: #8c96a3;
+
+  /* Surface */
+  --color-page: #f4f6f9; /* 업무 화면 배경 */
+  --color-surface-disabled: #f0f3f6;
+  --color-on-navy-muted: #d6e3f2; /* navy 위 보조 텍스트 */
+  --color-on-navy-subtle: #c7d9f0; /* 사이드바 부제 */
+  --color-navy-divider: #455e7d; /* 사이드바 구분선 */
+
+  /* Feedback (Alert) */
+  --color-info-bg: #e8f1fa;
+  --color-caution: #cf8b22;
+  --color-caution-bg: #faf4e6;
+  --color-caution-border: #ebd7ab;
+  --color-danger-bg: #fff2f2;
+  --color-danger-border: #f0d1d1;
+  --color-success: #238b64;
+  --color-success-bg: #e5f1ec;
+  --color-highlight: #f8efc8; /* 원문 강조 */
+  --color-highlight-mark: #fcd34d; /* 원문 이미지 위 강조 박스 */
+  --color-player: #282f3b; /* 영상 플레이어 배경 */
+
+  /* Shape — 입력/버튼 8px, 카드 12px */
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  /* Typography — 본문 14 / 보조 10~12 / 보조 제목 18 / 화면 제목 24~30 */
+  --font-sans: var(--font-noto-sans-kr), system-ui, sans-serif;
+  --text-2xs: 10px;
+
+  /* Motion — transition 기본값: 0.2s ease-out */
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+
+  --animate-fade-in: fade-in 200ms cubic-bezier(0, 0, 0.2, 1) both;
+  --animate-fade-out: fade-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-pop-in: pop-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+  }
+
+  @keyframes shimmer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
+
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+
+/* 시스템 '동작 줄이기' 설정 시 애니메이션·트랜지션 최소화 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+}
