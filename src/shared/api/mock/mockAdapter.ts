@@ -460,7 +460,10 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       generationStartedAt.set(videoId, Date.now());
       return ok(config, null, 202);
     }
-    if (!generationStartedAt.has(videoId) && !window.location.pathname.endsWith("/generation")) {
+    if (
+      !generationStartedAt.has(videoId) &&
+      !window.location.pathname.endsWith("/generation")
+    ) {
       return fail(config, 404, "JOB_NOT_FOUND");
     }
     return ok(config, getGenerationStatus(videoId));
@@ -503,11 +506,18 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const id = url.split("/")[2];
     const saved = mockLibraryVideos.find((item) => item.id === id);
     return ok(config, {
-      durationSec: 30, suggestedFileName: saved?.title ?? suggestedTitle,
-      saveStatus: saved ? "COMPLETED" : null, previewGenerationId: saved ? null : 1,
-      scenes: saved ? [] : getMockStoryboard(id).scenes.map((scene) => ({
-        index: scene.index, videoUrl: "", description: scene.description, narration: [],
-      })),
+      durationSec: 30,
+      suggestedFileName: saved?.title ?? suggestedTitle,
+      saveStatus: saved ? "COMPLETED" : null,
+      previewGenerationId: saved ? null : 1,
+      scenes: saved
+        ? []
+        : getMockStoryboard(id).scenes.map((scene) => ({
+            index: scene.index,
+            videoUrl: "",
+            description: scene.description,
+            narration: [],
+          })),
     });
   }
   if (method === "POST" && url === "/accident-types") {
@@ -567,8 +577,12 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     return ok(config, { status: "COMPLETED" });
   }
   if (method === "GET" && /^\/videos\/[^/]+\/save$/.test(url)) {
-    const exists = mockLibraryVideos.some((item) => item.id === url.split("/")[2]);
-    return exists ? ok(config, { status: "COMPLETED" }) : fail(config, 404, "JOB_NOT_FOUND");
+    const exists = mockLibraryVideos.some(
+      (item) => item.id === url.split("/")[2],
+    );
+    return exists
+      ? ok(config, { status: "COMPLETED" })
+      : fail(config, 404, "JOB_NOT_FOUND");
   }
 
   // 라이브러리

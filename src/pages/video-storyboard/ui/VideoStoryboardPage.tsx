@@ -152,8 +152,14 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
         showToast("success", successMessage);
       },
       onError: (error) => {
-        if (isAxiosError<ApiErrorBody>(error) && getApiErrorCode(error) === "VIDEO_DURATION_EXCEEDED") {
-          setNarrationError(error.response?.data.message ?? "인트로를 포함해 30초 안에 들어가도록 내레이션을 줄여 주세요.");
+        if (
+          isAxiosError<ApiErrorBody>(error) &&
+          getApiErrorCode(error) === "VIDEO_DURATION_EXCEEDED"
+        ) {
+          setNarrationError(
+            error.response?.data.message ??
+              "인트로를 포함해 30초 안에 들어가도록 내레이션을 줄여 주세요.",
+          );
           return;
         }
         showToast(
@@ -239,7 +245,8 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
     startGeneration.mutate(undefined, {
       onSuccess: () => {
         queryClient.setQueryData(generationQueryKey(videoId), {
-          status: "IN_PROGRESS", step: "GENERATE_SCENES",
+          status: "IN_PROGRESS",
+          step: "GENERATE_SCENES",
         });
         queryClient.removeQueries({ queryKey: ["videos", videoId, "result"] });
         router.push(ROUTES.videoGeneration(videoId));
