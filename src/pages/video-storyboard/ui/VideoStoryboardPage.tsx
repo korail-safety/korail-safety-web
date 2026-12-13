@@ -3,7 +3,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { isAxiosError } from "axios";
 
 import {
   generationQueryKey,
@@ -14,15 +13,13 @@ import {
   VIDEO_CREATION_STEPS,
 } from "@/entities/video";
 import {
-  estimateNarrationSeconds,
-  NARRATION_MAX_SECONDS,
   REVISION_PROMPT_MAX_LENGTH,
   type SceneRevision,
   useReviseStoryboard,
 } from "@/features/revise-storyboard";
 import { useSaveVideoDraft } from "@/features/save-video-draft";
 import { useStartGeneration } from "@/features/start-generation";
-import { getApiErrorCode, type ApiErrorBody } from "@/shared/api";
+import { getApiErrorCode, getApiErrorMessage } from "@/shared/api";
 import { ROUTES } from "@/shared/config";
 import { cn, useUnsavedChangesGuard } from "@/shared/lib";
 import {
@@ -152,13 +149,18 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
         showToast("success", successMessage);
       },
       onError: (error) => {
+         // 나레이션 길이 제한은 서버가 판단한다.
+        // 길이 초과(VIDEO_DURATION_EXCEEDED)·완결되지 않은 문장(INVALID_INPUT)은
+        // 서버 안내 문구를 수정칸에 그대로 보여줘서, 무엇을 고칠지 같은 자리에서 보게 한다
+        const code = getApiErrorCode(error);
         if (
-          isAxiosError<ApiErrorBody>(error) &&
-          getApiErrorCode(error) === "VIDEO_DURATION_EXCEEDED"
+          "narration" in revision &&
+          (code === "VIDEO_DURATION_EXCEEDED" || code === "INVALID_INPUT")
         ) {
           setNarrationError(
-            error.response?.data.message ??
-              "인트로를 포함해 30초 안에 들어가도록 내레이션을 줄여 주세요.",
+            getApiErrorMessage(error) ??
+              "나레이션을 저장하지 못했습니다. 문장을 줄이거나 다듬어 주세요.",
+          
           );
           return;
         }
@@ -222,8 +224,6 @@ export function VideoStoryboardPage({ videoId }: { videoId: string }) {
       setNarrationError("나레이션을 입력해 주세요.");
       return;
     }
-    // 화면에서 저장 버튼을 막지만, 혹시 넘어와도 보내지 않는다
-    if (estimateNarrationSeconds(text) > NARRATION_MAX_SECONDS) return;
     // 바뀐 게 없으면 요청 없이 닫는다
     if (text === (scene.description ?? "")) {
       setNarrationDraft(null);
