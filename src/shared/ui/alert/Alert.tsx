@@ -59,7 +59,7 @@ export function Alert({
       <span
         aria-hidden="true"
         className={cn(
-          "-mt-6 flex size-5 shrink-0 items-center justify-center rounded-full text-xs leading-none font-bold text-white",
+          "-mt-6.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs leading-none font-bold text-white",
           style.iconBg,
         )}
       >
